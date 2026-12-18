@@ -1,0 +1,46 @@
+name: DSM-232 source build and experimental release
+on:
+  push:
+    branches:
+      - 'release/dsm232-7.3-*'
+    paths:
+      - '.release/**'
+      - '.github/workflows/dsm232-release.yml'
+permissions:
+  contents: write
+concurrency:
+  group: dsm232-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      KERNEL_JOBS: '2'
+    steps:
+      - name: Checkout bootstrap source request
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+      - name: Import the exact source-only bundle
+        run: python3 .release/release.py import --bootstrap "$GITHUB_WORKSPACE" --destination "$RUNNER_TEMP/dsm232-source"
+      - name: Build, verify and package
+        run: bash .release/build-ci.sh "$GITHUB_WORKSPACE" "$RUNNER_TEMP/dsm232-source"
+      - name: Upload candidate and evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dsm232-7.3-cameohax-${{ github.run_id }}
+          path: |
+            release-dist/
+            .release/sdk-archive-hashes.txt
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Publish only the explicitly audited, byte-identical build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          publish=$(python3 -c 'import json; print(str(json.load(open(".release/request.json"))["publish_release"]).lower())')
+          if [ "$publish" = true ]; then
+            bash .release/publish-ci.sh "$GITHUB_WORKSPACE" "$RUNNER_TEMP/dsm232-source"
+          fi

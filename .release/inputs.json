@@ -1,0 +1,11 @@
+{
+  "repository": "gpioblink/build-dsm232-docker",
+  "public_base_commit": "c25b4b200beecbc2092c1cc4a8ac21e59cd2e0e6",
+  "kernel": "7.3",
+  "kernel_sha256": "87363c24f10e06321eb362765521094e94471f6bff8bce2d6b3e40f39f004953",
+  "sdk_url": "https://dlink-gpl.s3.amazonaws.com/GPL1300078/DSM-232_A1_GPL_FWv1.02.00.rar",
+  "sdk_rar_sha256": "825cca7d1b5c655fed16b16ad731c5fbbc2525a2311efce9aacf5cc1fd2d03a6",
+  "sdk_tgz_sha256": "88c362a7b96b92469cbf44e861e7f1bb2b3b0debd2b31b1ab78bdcdec5a8f38a",
+  "toolchain_tgz_sha256": "b9d7455694f7d4a79be0802a96039ce29114177a9e5e4149d8e71fad0db332be",
+  "limitations": "Ubuntu base images and apt package snapshots are not yet digest/version pinned. Rebuild identity must be checked against tested package/kernel/factory hashes before publication. Public source input hashes are pinned; bit reproducibility is not asserted."
+}

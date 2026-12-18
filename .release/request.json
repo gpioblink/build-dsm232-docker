@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "repository": "gpioblink/build-dsm232-docker",
+  "kernel": "7.3",
+  "profile": "cameohax-gui",
+  "source_ref": "kernel/hardware-7.3-usb",
+  "source_commit": "7c140c8fd50d07c13c4011b60cf450d2f92540f5",
+  "source_tree": "d1d28a08f74ebc3c59136f0c7b934cd63371d426",
+  "source_base": "c25b4b200beecbc2092c1cc4a8ac21e59cd2e0e6",
+  "source_bundle_sha256": "715422ba01301039f2ba0f134cee1842dd712a77c51be2fa01da7d8f18fa05c3",
+  "publish_release": false,
+  "release_tag": "dsm232-7.3-cameohax-7c140c8fd50d",
+  "release_title": "DSM-232 Linux 7.3 cameo-hack USB (7c140c8fd50d)",
+  "prerelease": true,
+  "expected_artifacts": {}
+}
