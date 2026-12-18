@@ -1,0 +1,5 @@
+config CNC_CLOCK_KUNIT_TEST
+	bool "CNC1800L shared clock and power interfaces"
+	depends on KUNIT && UML && HAS_IOMEM && !INDIRECT_IOMEM
+	select REGMAP
+	select PROC_FS

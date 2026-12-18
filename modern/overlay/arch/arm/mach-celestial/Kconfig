@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config ARCH_CELESTIAL
+	bool "Celestial CNC1800L (experimental DSM232 port)"
+	depends on ARCH_MULTI_V6
+	select CPU_V6
+	select DW_APB_ICTL
+	select TIMER_OF
+	select TIMER_PROBE
+	select PINCTRL
+	select PINMUX
+	help
+	  Experimental DT-based CNC1800L support. Full-driver forward port in progress. Hardware validation remains
+	  outstanding; see modern/PORT_STATUS.md for each subsystem.
+
+config MTD_NAND_CNC1800L
+	tristate "CNC1800L NAND with vendor ECC layout"
+	depends on ARCH_CELESTIAL && MTD_RAW_NAND
+
+config GPIO_CNC1800L
+	bool "CNC1800L GPIO and level interrupts"
+	depends on ARCH_CELESTIAL && GPIOLIB
+	select GPIOLIB_IRQCHIP
+
+config USB_CNC1800L
+	bool "CNC1800L shared USB host reset and ULPI setup"
+	depends on ARCH_CELESTIAL && USB
+	select USB_EHCI_HCD
+	select USB_EHCI_HCD_PLATFORM
+	select USB_OHCI_HCD
+	select USB_OHCI_HCD_PLATFORM
+	select MFD_SYSCON
+	select REGMAP_MMIO
+
+config I2C_CNC1800L
+	bool "CNC1800L I2C controller and shared legacy transport"
+	depends on ARCH_CELESTIAL && I2C
+	select MFD_SYSCON
+	select REGMAP_MMIO
+
+config MMC_DW_CNC1800L
+	tristate "CNC1800L SDIO host"
+	depends on ARCH_CELESTIAL && MMC
+	select MMC_DW
+	select MMC_DW_PLTFM
+	select PWRSEQ_SIMPLE
+	select MFD_SYSCON
+	select REGMAP_MMIO
+
+config MACH_CELESTIAL_CNC1800L
+	bool
+	default y if ARCH_CELESTIAL
+
+config CELESTIAL_TIGA_MINI
+	bool
+	default y if ARCH_CELESTIAL
+
+config CELESTIAL_MEM_SIZE
+	int
+	default 256
+
+config CELESTIAL_LEGACY_MEDIA
+	bool "CNC1800L vendor media ABI forward port (in progress)"
+	depends on ARCH_CELESTIAL && GPIO_CNC1800L
+	select MFD_SYSCON
+	select REGMAP_MMIO
+
+config CELESTIAL_SECURITY_BLOB
+	bool "CNC1800L boot-provided /proc/blob interface"
+	depends on CELESTIAL_LEGACY_MEDIA && PROC_FS
+
+config CELESTIAL_CN100
+	tristate "Cavium CN100 optional Ethernet MAC"
+	depends on CELESTIAL_LEGACY_MEDIA && ETHERNET
+	select MII
+	select MFD_SYSCON
+	select REGMAP_MMIO
+	help
+	  Requires an explicit DT node and the original reserved DMA carveout.
+	  The shipped DSM232 config did not enable this internal MAC.
+
+source "drivers/celestial/Kconfig"
+source "drivers/video/celestial/Kconfig"

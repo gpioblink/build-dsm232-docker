@@ -1,0 +1,9 @@
+config CNC_DISPLAY_KUNIT_TEST
+	bool "CNC1800L framebuffer userspace interface regression tests"
+	depends on KUNIT && UML && HAS_IOMEM && !INDIRECT_IOMEM
+	select FW_LOADER
+	select FB_CORE
+	select FB_DEVICE
+	select FB_IOMEM_HELPERS
+	select VT
+	select VT_CONSOLE

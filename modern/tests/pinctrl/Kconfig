@@ -1,0 +1,9 @@
+config CNC_PINCTRL_KUNIT_TEST
+	bool "CNC1800L native bus and legacy pin ownership integration"
+	depends on KUNIT && UML && HAS_IOMEM && !INDIRECT_IOMEM
+	select REGMAP
+	select GPIOLIB
+	select GPIOLIB_IRQCHIP
+	select PINCTRL
+	select PINMUX
+	select OF

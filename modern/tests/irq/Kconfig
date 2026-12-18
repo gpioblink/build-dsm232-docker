@@ -1,0 +1,5 @@
+config CNC_IRQ_KUNIT_TEST
+	bool "CNC1800L legacy IRQ mapping regression tests"
+	depends on KUNIT && UML
+	select IRQ_DOMAIN
+	select IRQ_DOMAIN_HIERARCHY

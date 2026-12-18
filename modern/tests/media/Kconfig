@@ -1,0 +1,4 @@
+config CNC_MEDIA_KUNIT_TEST
+	bool "CNC1800L media firmware and file lifetime regression tests"
+	depends on KUNIT && UML && HAS_IOMEM && !INDIRECT_IOMEM
+	select FW_LOADER

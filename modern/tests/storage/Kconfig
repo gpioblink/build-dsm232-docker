@@ -1,0 +1,8 @@
+config CNC_STORAGE_KUNIT_TEST
+	bool "CNC1800L NAND controller and Linux MTD integration tests"
+	depends on KUNIT && UML && HAS_IOMEM && !INDIRECT_IOMEM
+	select MTD
+	select MTD_RAW_NAND
+	select MTD_NAND_ECC_SW_HAMMING
+	select JFFS2_FS
+	select JFFS2_FS_WRITEBUFFER

@@ -1,0 +1,5 @@
+config CNC_VIDEO_CONTROL_KUNIT_TEST
+	bool "CNC1800L video ioctl, notification and IRQ controls"
+	depends on KUNIT && UML
+	select PROC_FS
+	select IRQ_DOMAIN

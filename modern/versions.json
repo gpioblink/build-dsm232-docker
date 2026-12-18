@@ -1,0 +1,6 @@
+{
+  "kernel": "7.3",
+  "kernel_sha256": "87363c24f10e06321eb362765521094e94471f6bff8bce2d6b3e40f39f004953",
+  "busybox": "1.37.0",
+  "busybox_sha256": "3311dff32e746499f4df0d5df04d7eb396382d7e108bb9250e7b519b837043a4"
+}

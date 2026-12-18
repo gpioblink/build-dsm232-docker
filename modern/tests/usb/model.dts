@@ -1,0 +1,21 @@
+/dts-v1/;
+/ {
+	#address-cells = <1>;
+	#size-cells = <1>;
+	usb-host {
+		compatible = "celestial,cnc1800l-usb-host";
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges;
+		usb@80200000 {
+			compatible = "generic-ehci";
+			reg = <0x80200000 0x1000>;
+			status = "okay";
+		};
+		usb@80210000 {
+			compatible = "generic-ohci";
+			reg = <0x80210000 0x1000>;
+			status = "okay";
+		};
+	};
+};

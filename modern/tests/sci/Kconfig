@@ -1,0 +1,7 @@
+config CNC_SCI_KUNIT_TEST
+	bool "CNC Smart Card resource and ABI tests"
+	depends on KUNIT && UML && HAS_IOMEM && !INDIRECT_IOMEM
+	select IRQ_DOMAIN
+	select PROC_FS
+	select DEVTMPFS
+	select DEVTMPFS_MOUNT

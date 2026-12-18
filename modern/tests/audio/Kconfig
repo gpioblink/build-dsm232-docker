@@ -1,0 +1,5 @@
+config CNC_AUDIO_CONTROL_KUNIT_TEST
+	bool "CNC1800L audio ioctl and notification control"
+	depends on KUNIT && UML
+	select PROC_FS
+	select IRQ_DOMAIN

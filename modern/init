@@ -1,0 +1,26 @@
+#!/rescue/busybox sh
+/rescue/busybox mount -t devtmpfs devtmpfs /dev
+/rescue/busybox mount -t proc proc /proc
+/rescue/busybox mount -t sysfs sysfs /sys
+/rescue/busybox mount -t tmpfs tmpfs /tmp
+/rescue/busybox mkdir -p /dev/pts /dev/shm
+/rescue/busybox mount -t devpts devpts /dev/pts
+export PATH=/dlink:/usr/sbin:/usr/bin:/sbin:/bin:/cavium/atheros/olca32/image:/cavium
+cmdline=" $(/rescue/busybox cat /proc/cmdline) "
+case "$cmdline" in
+    *" dsm232.start=media "*)
+        exec /usr/sbin/start-diagnostics media </dev/console >/dev/console 2>&1 ;;
+esac
+if [ -f /usr/lib/libcnc-hdmi-compat.so ]; then
+    export LD_PRELOAD="/usr/lib/libcnc-hdmi-compat.so${LD_PRELOAD:+:$LD_PRELOAD}"
+fi
+echo "DSM232 full-driver port IN PROGRESS; hardware and application startup unverified."
+echo "NAND/GPIO/SDIO/USB/I2C/media compile; ath6kl loads after factory calibration selection."
+/rescue/busybox uname -a
+case "$cmdline" in
+    *" dsm232.start=gui "*)
+        exec /usr/sbin/start-diagnostics gui </dev/console >/dev/console 2>&1 ;;
+    *" dsm232.start=vendor "*)
+        exec /sbin/init </dev/console >/dev/console 2>&1 ;;
+esac
+exec /usr/sbin/start-diagnostics rescue </dev/console >/dev/console 2>&1

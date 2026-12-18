@@ -1,0 +1,5 @@
+config CNC_TIMER_KUNIT_TEST
+	bool "CNC1800L timer initialization and register sequences"
+	depends on KUNIT && UML && HAS_IOMEM && !INDIRECT_IOMEM
+	select COMMON_CLK
+	select IRQ_DOMAIN

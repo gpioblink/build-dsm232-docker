@@ -1,0 +1,9 @@
+config CELESTIAL_SECURITY
+	tristate "CNC1800L security mailbox and SDK crypto channels"
+	depends on ARCH_CELESTIAL && OF
+	select MFD_SYSCON
+	help
+	  Source replacement for the SDK's GPL cncsec.ko. Provides sec_io and
+	  crypto_chl0..2 using the original mailbox/register/DMA protocol and
+	  checked legacy ioctl ABI. Requires the real boot security firmware.
+	  The source protocol is differential-tested; hardware is unverified.

@@ -1,0 +1,13 @@
+dir /lib 0755 0 0
+dir /lib/firmware 0755 0 0
+dir /lib/firmware/ath6k 0755 0 0
+dir /lib/firmware/ath6k/AR6003 0755 0 0
+dir /lib/firmware/ath6k/AR6003/hw2.1.1 0755 0 0
+file /lib/firmware/ath6k/AR6003/hw2.1.1/fw-3.bin /work/runtime/vendor-rootfs/lib/firmware/ath6k/AR6003/hw2.1.1/fw-3.bin 0444 0 0
+file /lib/firmware/ath6k/AR6003/hw2.1.1/bdata_us.bin /work/runtime/vendor-rootfs/lib/firmware/ath6k/AR6003/hw2.1.1/bdata_us.bin 0444 0 0
+file /lib/firmware/ath6k/AR6003/hw2.1.1/bdata_gb.bin /work/runtime/vendor-rootfs/lib/firmware/ath6k/AR6003/hw2.1.1/bdata_gb.bin 0444 0 0
+file /lib/firmware/ath6k/AR6003/hw2.1.1/bdata_jp.bin /work/runtime/vendor-rootfs/lib/firmware/ath6k/AR6003/hw2.1.1/bdata_jp.bin 0444 0 0
+dir /lib/firmware/cnc-bmi-reference 0755 0 0
+file /lib/firmware/cnc-bmi-reference/otp.bin /work/runtime/wifi-bmi-kunit/otp-reference.bin 0444 0 0
+file /lib/firmware/cnc-bmi-reference/image.bin /work/runtime/wifi-bmi-kunit/image-reference.bin 0444 0 0
+file /lib/firmware/cnc-bmi-reference/patch.bin /work/runtime/wifi-bmi-kunit/patch-reference.bin 0444 0 0

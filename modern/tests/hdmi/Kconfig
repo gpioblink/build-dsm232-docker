@@ -1,0 +1,3 @@
+config CNC_HDMI_KUNIT_TEST
+	bool "CNC1800L HDMI control/lifetime tests"
+	depends on KUNIT && UML && HAS_IOMEM && !INDIRECT_IOMEM

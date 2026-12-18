@@ -1,0 +1,9 @@
+config CNC_SPI_KUNIT_TEST
+	bool "CNC1800L DW SPI memory and NOR integration"
+	depends on KUNIT && UML && HAS_IOMEM && !INDIRECT_IOMEM
+	select SPI
+	select SPI_MASTER
+	select SPI_MEM
+	select MTD
+	select MTD_SPI_NOR
+	select IRQ_DOMAIN

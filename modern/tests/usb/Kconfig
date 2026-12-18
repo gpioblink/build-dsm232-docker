@@ -1,0 +1,9 @@
+config CNC_USB_KUNIT_TEST
+	bool "CNC1800L USB parent and EHCI handoff"
+	depends on KUNIT && UML && HAS_IOMEM && !INDIRECT_IOMEM
+	select REGMAP
+	select OF
+	select OF_FLATTREE
+	select USB_SUPPORT
+	select USB
+	select UML_DMA_EMULATION

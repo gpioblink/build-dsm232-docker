@@ -1,0 +1,3 @@
+config CNC_WIFI_SCAN_KUNIT_TEST
+	bool "DSM232 ath6kl scan error and WMI payload tests"
+	depends on KUNIT && UML && !ATH6KL && NET && NETDEVICES && ETHERNET

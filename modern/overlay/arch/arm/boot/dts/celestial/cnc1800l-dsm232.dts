@@ -1,0 +1,279 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/dts-v1/;
+#include <dt-bindings/gpio/gpio.h>
+
+/ {
+	model = "D-Link DSM232 (experimental mainline port)";
+	compatible = "dlink,dsm232", "celestial,cnc1800l";
+	#address-cells = <1>;
+	#size-cells = <1>;
+	interrupt-parent = <&intc>;
+
+	/* SDK env/tvcenter open /dev/mtd1 and /dev/mtd6 by number. Keep the
+	 * original indices independent of asynchronous controller probing.
+	 */
+	aliases {
+		serial0 = &uart0;
+		i2c0 = &i2c0;
+		i2c1 = &i2c1;
+		mtd0 = &spi_boot;
+		mtd1 = &spi_env1;
+		mtd2 = &spi_env2;
+		mtd3 = &nand_boot;
+		mtd4 = &nand_uboot1;
+		mtd5 = &nand_uboot2;
+		mtd6 = &nand_nvram;
+		mtd7 = &nand_marlin;
+		mtd8 = &nand_factory_hdr;
+		mtd9 = &nand_factory_bak_hdr;
+		mtd10 = &nand_kernel_hdr;
+		mtd11 = &nand_splash;
+		mtd12 = &nand_factory;
+		mtd13 = &nand_kernel;
+		mtd14 = &nand_filesystem;
+		mtd15 = &nand_blob;
+		mtd16 = &nand_reserve;
+		mtd17 = &nand_full;
+	};
+	chosen {
+		stdout-path = "serial0:115200n8";
+		bootargs = "console=ttyS0,115200 earlycon=uart8250,mmio32,0x801f1000 rdinit=/init";
+	};
+	/* Matches the vendor fixup: XPORT_REGION rounded down to 1 MiB. */
+	memory@0 { device_type = "memory"; reg = <0 0x08900000>; };
+	cpus {
+		#address-cells = <1>;
+		#size-cells = <0>;
+		cpu@0 { device_type = "cpu"; compatible = "arm,arm1176jzf-s"; reg = <0>; };
+	};
+	apb_clock: clock-apb {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <47250000>;
+	};
+	timer_clock: clock-timer {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <94500000>;
+	};
+	wifi_pwrseq: wifi-pwrseq {
+		compatible = "mmc-pwrseq-simple";
+		reset-gpios = <&gpio 10 GPIO_ACTIVE_LOW>;
+		post-power-on-delay-ms = <200>;
+	};
+	soc {
+		compatible = "simple-bus";
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges;
+		intc: interrupt-controller@80140000 {
+			compatible = "snps,dw-apb-ictl";
+			reg = <0x80140000 0x100>;
+			interrupt-controller;
+			#interrupt-cells = <1>;
+			#address-cells = <0>;
+		};
+		uart0: serial@801f1000 {
+			pinctrl-names = "default";
+			pinctrl-0 = <&uart0_pins>;
+			compatible = "snps,dw-apb-uart";
+			reg = <0x801f1000 0x100>;
+			interrupts = <12>;
+			reg-shift = <2>;
+			reg-io-width = <4>;
+			clocks = <&apb_clock>;
+			clock-names = "baudclk";
+		};
+
+		clock_syscon: syscon@b2100000 {
+			compatible = "celestial,cnc1800l-clock-syscon", "syscon";
+			reg = <0xb2100000 0x1000>;
+		};
+		security@80240000 {
+			compatible = "celestial,cnc1800l-security";
+			reg = <0x80240000 0x1000>, <0xfffff800 0x20>, <0x0ec00000 0x300000>;
+			reg-names = "crypto", "mailbox", "dma";
+			interrupts = <26>;
+			celestial,clock-syscon = <&clock_syscon>;
+		};
+		pinmux_syscon: syscon@b2110000 {
+			compatible = "celestial,cnc1800l-pinmux-syscon", "syscon";
+			reg = <0xb2110000 0x100>;
+			/* Match the SDK's volatile unsigned-short mux accesses. */
+			reg-io-width = <2>;
+		};
+		pinctrl: pinctrl {
+			compatible = "celestial,cnc1800l-pinctrl";
+			celestial,pinmux-syscon = <&pinmux_syscon>;
+			i2c0_pins: i2c0-pins { function = "i2c0"; };
+			i2c1_pins: i2c1-pins { function = "i2c1"; };
+			uart0_pins: uart0-pins { function = "uart0"; };
+			spi_pins: spi-pins { function = "spi"; };
+			sdio_pins: sdio-pins { function = "sdio"; };
+		};
+		i2c0: i2c@80170000 {
+			pinctrl-names = "default";
+			pinctrl-0 = <&i2c0_pins>;
+			compatible = "celestial,cnc1800l-i2c";
+			reg = <0x80170000 0x100>;
+			clocks = <&apb_clock>;
+			clock-frequency = <100000>;
+			celestial,pinmux-syscon = <&pinmux_syscon>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+		};
+		i2c1: i2c@80174000 {
+			pinctrl-names = "default";
+			pinctrl-0 = <&i2c1_pins>;
+			compatible = "celestial,cnc1800l-i2c";
+			reg = <0x80174000 0x100>;
+			clocks = <&apb_clock>;
+			clock-frequency = <100000>;
+			celestial,pinmux-syscon = <&pinmux_syscon>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			/* Not enabled by the original board config; shares GPIO0/1. */
+			status = "disabled";
+		};
+		spi@80150000 {
+			pinctrl-names = "default";
+			pinctrl-0 = <&spi_pins>;
+			compatible = "celestial,cnc1800l-spi", "snps,dw-apb-ssi";
+			reg = <0x80150000 0x1000>;
+			interrupts = <11>;
+			clocks = <&timer_clock>;
+			clock-names = "ssi_clk";
+			num-cs = <1>;
+			/* Native APB register/data halfwords; 32-bit reads replicate. */
+			reg-io-width = <2>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			flash@0 {
+				compatible = "jedec,spi-nor";
+				reg = <0>;
+				/* Vendor reads used 94.5 MHz / 8 in SPI mode 3. */
+				spi-max-frequency = <11812500>;
+				spi-cpol;
+				spi-cpha;
+				partitions {
+					compatible = "fixed-partitions";
+					#address-cells = <1>;
+					#size-cells = <1>;
+					spi_boot: partition@0 { label = "miniloader"; reg = <0 0xc000>; read-only; };
+					spi_env1: partition@c000 { label = "uboot-env1"; reg = <0xc000 0x2000>; };
+					spi_env2: partition@e000 { label = "uboot-env2"; reg = <0xe000 0x2000>; };
+				};
+			};
+		};
+		usb-host {
+			compatible = "celestial,cnc1800l-usb-host";
+			celestial,clock-syscon = <&clock_syscon>;
+			#address-cells = <1>;
+			#size-cells = <1>;
+			ranges;
+			ehci: usb@80200000 {
+				compatible = "generic-ehci";
+				reg = <0x80200000 0x1000>;
+				interrupts = <22>;
+				companion = <&ohci>;
+			};
+			ohci: usb@80210000 {
+				compatible = "generic-ohci";
+				reg = <0x80210000 0x1000>;
+				interrupts = <27>;
+			};
+		};
+		gpio: gpio@80260000 {
+			gpio-ranges = <&pinctrl 0 0 40>;
+			compatible = "celestial,cnc1800l-gpio";
+			reg = <0x80260000 0x100>;
+			interrupts = <6>;
+			gpio-controller;
+			#gpio-cells = <2>;
+			interrupt-controller;
+			#interrupt-cells = <2>;
+			#address-cells = <0>;
+		};
+		pcmcia@80250000 {
+			compatible = "celestial,cnc1800l-pcmcia-ci";
+			reg = <0x80250000 0x10000>;
+			reset-gpios = <&gpio 15 GPIO_ACTIVE_HIGH>;
+			/* The original DSM232 config disabled PCCARD/PCMCIA. */
+			status = "disabled";
+		};
+		ethernet@b1400800 {
+			compatible = "celestial,cnc1800l-ethernet";
+			reg = <0xb1400800 0x300>;
+			interrupts = <24>;
+			celestial,clock-syscon = <&clock_syscon>;
+			celestial,pinmux-syscon = <&pinmux_syscon>;
+			/* The original DSM232 config did not enable this optional MAC. */
+			status = "disabled";
+		};
+		mmc@80290000 {
+			pinctrl-names = "default";
+			pinctrl-0 = <&sdio_pins>;
+			compatible = "celestial,cnc1800l-mshc";
+			reg = <0x80290000 0x1000>;
+			interrupts = <18>;
+			clocks = <&apb_clock>, <&apb_clock>;
+			clock-names = "biu", "ciu";
+			clock-frequency = <47250000>;
+			max-frequency = <47250000>;
+			data-addr = <0x100>;
+			bus-width = <4>;
+			non-removable;
+			disable-wp;
+			cap-sd-highspeed;
+			cap-sdio-irq;
+			keep-power-in-suspend;
+			mmc-pwrseq = <&wifi_pwrseq>;
+			celestial,clock-syscon = <&clock_syscon>;
+			celestial,pinmux-syscon = <&pinmux_syscon>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			wifi@1 {
+				reg = <1>;
+				dlink,preserve-otp-board-data;
+			};
+		};
+		nand@a4000000 {
+			compatible = "celestial,cnc1800l-nand";
+			reg = <0xa4000000 0x10>, <0x80100000 0x100>;
+			reg-names = "data", "control";
+			nand-ecc-mode = "hw";
+			nand-ecc-strength = <1>;
+			nand-ecc-step-size = <512>;
+			nand-on-flash-bbt;
+			partitions {
+				compatible = "fixed-partitions";
+				#address-cells = <1>;
+				#size-cells = <1>;
+				nand_boot: partition@0 { label = "miniloader"; reg = <0x0 0x20000>; read-only; };
+				nand_uboot1: partition@20000 { label = "u-boot1"; reg = <0x20000 0x80000>; };
+				nand_uboot2: partition@a0000 { label = "u-boot2"; reg = <0xa0000 0x80000>; };
+				nand_nvram: partition@120000 { label = "nvram_factory"; reg = <0x120000 0x20000>; };
+				nand_marlin: partition@140000 { label = "marlin"; reg = <0x140000 0x40000>; read-only; };
+				nand_factory_hdr: partition@180000 { label = "factory_hdr"; reg = <0x180000 0x20000>; };
+				nand_factory_bak_hdr: partition@1a0000 { label = "factory_bak_hdr"; reg = <0x1a0000 0x20000>; };
+				nand_kernel_hdr: partition@1c0000 { label = "kernel_hdr"; reg = <0x1c0000 0x40000>; };
+				nand_splash: partition@200000 { label = "splash"; reg = <0x200000 0x200000>; };
+				nand_factory: partition@400000 { label = "factory"; reg = <0x400000 0x2000000>; };
+				nand_kernel: partition@2400000 { label = "kernel"; reg = <0x2400000 0x2000000>; };
+				nand_filesystem: partition@4400000 { label = "filesystem"; reg = <0x4400000 0x3880000>; };
+				nand_blob: partition@7c80000 { label = "blob"; reg = <0x7c80000 0x300000>; read-only; };
+				nand_reserve: partition@7f80000 { label = "reserve"; reg = <0x7f80000 0>; };
+				/* Zero size preserves MTDPART_SIZ_FULL, using detected capacity. */
+				nand_full: full@0 { label = "full"; reg = <0 0>; read-only; };
+			};
+		};
+		timer@80270000 {
+			compatible = "celestial,cnc1800l-timer";
+			reg = <0x80270000 0x100>, <0x801e2000 0x100>;
+			reg-names = "event", "source";
+			interrupts = <4>;
+			clocks = <&timer_clock>, <&apb_clock>;
+			clock-names = "event", "source";
+		};
+	};
+};

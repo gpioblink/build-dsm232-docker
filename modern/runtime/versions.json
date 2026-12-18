@@ -1,0 +1,22 @@
+{
+  "hostapd": {
+    "version": "2.12",
+    "url": "https://w1.fi/releases/hostapd-2.12.tar.gz",
+    "sha256": "f43502561c28ba47ab77e18e1a973d07361c68cc8b14178e619bd5796b70eabd"
+  },
+  "wpa_supplicant": {
+    "version": "2.12",
+    "url": "https://w1.fi/releases/wpa_supplicant-2.12.tar.gz",
+    "sha256": "08e23937e16d0155e55cab2b51f51fbe10d80a1aa91c4e15442645059b737ef6"
+  },
+  "libnl": {
+    "version": "3.12.0",
+    "url": "https://github.com/thom311/libnl/releases/download/libnl3_12_0/libnl-3.12.0.tar.gz",
+    "sha256": "fc51ca7196f1a3f5fdf6ffd3864b50f4f9c02333be28be4eeca057e103c0dd18"
+  },
+  "wireless-regdb": {
+    "version": "2026.09.03",
+    "url": "https://www.kernel.org/pub/software/network/wireless-regdb/wireless-regdb-2026.09.03.tar.xz",
+    "sha256": "b22e0901227b820cd1c280abe681a15b773a5103a5e10dc442e94ebb34cbf58d"
+  }
+}

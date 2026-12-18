@@ -1,0 +1,4 @@
+config CNC_WIFI_BMI_KUNIT_TEST
+	bool "DSM232 ath6kl firmware upload and BMI transfer tests"
+	depends on KUNIT && UML && !ATH6KL
+	select FW_LOADER

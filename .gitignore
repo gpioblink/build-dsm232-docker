@@ -1,3 +1,9 @@
 build
 app
 builddemo.cast
+/kernel/
+/build-modern/
+/runtime/
+/build-modern-vendor/
+__pycache__/
+/app-modern/

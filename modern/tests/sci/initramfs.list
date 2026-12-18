@@ -1,0 +1,2 @@
+dir /dev 0755 0 0
+nod /dev/smartcard 0600 0 0 c 10 160

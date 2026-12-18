@@ -1,0 +1,11 @@
+dir /dev 0755 0 0
+dir /lib 0755 0 0
+dir /lib/firmware 0755 0 0
+file /lib/firmware/audio_fw_text.bin /work/runtime/vendor-rootfs/lib/firmware/audio_fw_text.bin 0444 0 0
+file /lib/firmware/audio_fw_data.bin /work/runtime/vendor-rootfs/lib/firmware/audio_fw_data.bin 0444 0 0
+file /lib/firmware/audio_fw_ext_data.bin /work/runtime/vendor-rootfs/lib/firmware/audio_fw_ext_data.bin 0444 0 0
+file /lib/firmware/video_fw_text.bin /work/runtime/vendor-rootfs/lib/firmware/video_fw_text.bin 0444 0 0
+file /lib/firmware/video_fw_data.bin /work/runtime/vendor-rootfs/lib/firmware/video_fw_data.bin 0444 0 0
+file /lib/firmware/video_fw_coda.bin /work/runtime/vendor-rootfs/lib/firmware/video_fw_coda.bin 0444 0 0
+file /lib/firmware/xport_fw_text.bin /work/runtime/vendor-rootfs/lib/firmware/xport_fw_text.bin 0444 0 0
+file /lib/firmware/xport_fw_data.bin /work/runtime/vendor-rootfs/lib/firmware/xport_fw_data.bin 0444 0 0

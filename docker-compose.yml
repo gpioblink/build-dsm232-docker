@@ -1,21 +1,337 @@
-version: "3.8"
-
 services:
-  build-gpl-image:
+  test-serial-console:
+    image: dsm232-runtime-checker:local
+    network_mode: none
+    volumes:
+      - .:/work
+    environment:
+      KERNEL_JOBS: ${KERNEL_JOBS:-2}
+      TMPDIR: /tmp
+    command: python3 modern/tests/console/run.py
+  build-test-qemu-genl:
+    image: dsm232-qemu-genl-builder:local
+    build:
+      context: ./modern/tests/qemu-genl
+    volumes:
+      - .:/work
+    environment:
+      KERNEL_JOBS: ${KERNEL_JOBS:-2}
+    command: python3 modern/tests/qemu-genl/build.py
+  test-wifi-ping-arm:
+    image: dsm232-runtime-checker:local
+    network_mode: none
+    volumes:
+      - .:/work
+    command: python3 modern/tests/ping/run-arm.py
+  test-wifi-hwsim:
+    image: dsm232-runtime-checker:local
+    network_mode: none
+    volumes:
+      - .:/work
+    environment:
+      KERNEL_JOBS: ${KERNEL_JOBS:-2}
+      TMPDIR: /tmp
+    command: python3 modern/tests/wifi-hwsim/run.py
+  test-wifi-dhcp-arm:
+    image: dsm232-runtime-checker:local
+    network_mode: none
+    volumes:
+      - .:/work
+    command: python3 modern/tests/dhcp/run-arm.py
+  test-wifi-gateway-arm:
+    image: dsm232-runtime-checker:local
+    volumes:
+      - .:/work
+    command: python3 modern/tests/gateway/run-arm.py
+  test-spi:
+    image: dsm232-modern-builder:local
+    build:
+      context: ./modern
+    volumes:
+      - .:/work
+    environment:
+      KERNEL_JOBS: ${KERNEL_JOBS:-2}
+      TMPDIR: /tmp
+    command: python3 modern/tests/spi/run.py
+  test-blit-sdk:
+    image: dsm232-media-tester:local
+    build:
+      context: ./modern/tests/media
+    volumes:
+      - .:/work
+    command: python3 modern/tests/blit-sdk/run.py
+  test-blit:
+    image: dsm232-media-tester:local
+    build:
+      context: ./modern/tests/media
+    volumes:
+      - .:/work
+    environment:
+      KERNEL_JOBS: ${KERNEL_JOBS:-2}
+      TMPDIR: /tmp
+    command: python3 modern/tests/blit/run.py
+  test-video:
+    image: dsm232-modern-builder:local
+    build:
+      context: ./modern
+    volumes:
+      - .:/work
+    environment:
+      KERNEL_JOBS: ${KERNEL_JOBS:-2}
+      TMPDIR: /tmp
+    command: python3 modern/tests/video/run.py
+  test-audio:
+    image: dsm232-modern-builder:local
+    build:
+      context: ./modern
+    depends_on:
+      prepare-vendor-runtime:
+        condition: service_completed_successfully
+    volumes:
+      - .:/work
+    environment:
+      KERNEL_JOBS: ${KERNEL_JOBS:-2}
+      TMPDIR: /tmp
+    command: python3 modern/tests/audio/run.py
+  test-clock:
+    image: dsm232-modern-builder:local
+    build:
+      context: ./modern
+    volumes:
+      - .:/work
+    environment:
+      KERNEL_JOBS: ${KERNEL_JOBS:-2}
+      TMPDIR: /tmp
+    command: python3 modern/tests/clock/run.py
+  test-pinctrl:
+    image: dsm232-modern-builder:local
+    build:
+      context: ./modern
+    volumes:
+      - .:/work
+    environment:
+      KERNEL_JOBS: ${KERNEL_JOBS:-2}
+      TMPDIR: /tmp
+    command: python3 modern/tests/pinctrl/run.py
+  test-video-sdk:
+    image: dsm232-media-tester:local
+    build:
+      context: ./modern/tests/media
+    volumes:
+      - .:/work
+    command: python3 modern/tests/video-sdk/run.py
+  test-pinmux:
+    image: dsm232-modern-builder:local
+    build:
+      context: ./modern
+    volumes:
+      - .:/work
+    environment:
+      KERNEL_JOBS: ${KERNEL_JOBS:-2}
+      TMPDIR: /tmp
+    command: python3 modern/tests/pinmux/run.py
+  test-gpio:
+    image: dsm232-hdmi-tester:local
+    build:
+      context: ./modern/tests/hdmi
+    depends_on:
+      prepare-vendor-runtime:
+        condition: service_completed_successfully
+    volumes:
+      - .:/work
+    environment:
+      KERNEL_JOBS: ${KERNEL_JOBS:-2}
+      TMPDIR: /tmp
+    command: python3 modern/tests/gpio/run.py
+  test-wifi-scan:
+    image: dsm232-modern-builder:local
+    build:
+      context: ./modern
+    depends_on:
+      prepare-vendor-runtime:
+        condition: service_completed_successfully
+    volumes:
+      - .:/work
+    environment:
+      KERNEL_JOBS: ${KERNEL_JOBS:-2}
+      TMPDIR: /tmp
+    command: python3 modern/tests/wifi-scan/run.py
+  test-wifi-bmi:
+    image: dsm232-modern-builder:local
+    build:
+      context: ./modern
+    depends_on:
+      prepare-vendor-runtime:
+        condition: service_completed_successfully
+    volumes:
+      - .:/work
+    environment:
+      KERNEL_JOBS: ${KERNEL_JOBS:-2}
+      TMPDIR: /tmp
+    command: python3 modern/tests/wifi-bmi/run.py
+  test-sdio:
+    image: dsm232-modern-builder:local
+    build:
+      context: ./modern
+    volumes:
+      - .:/work
+    environment:
+      KERNEL_JOBS: ${KERNEL_JOBS:-2}
+      TMPDIR: /tmp
+    command: python3 modern/tests/sdio/run.py
+  test-hdmi:
+    image: dsm232-hdmi-tester:local
+    build:
+      context: ./modern/tests/hdmi
+    depends_on:
+      prepare-vendor-runtime:
+        condition: service_completed_successfully
+    volumes:
+      - .:/work
+    environment:
+      KERNEL_JOBS: ${KERNEL_JOBS:-2}
+      TMPDIR: /tmp
+    command: python3 modern/tests/hdmi/run.py
+  test-i2c:
+    image: dsm232-modern-builder:local
+    build:
+      context: ./modern
+    volumes:
+      - .:/work
+    environment:
+      KERNEL_JOBS: ${KERNEL_JOBS:-2}
+      TMPDIR: /tmp
+    command: python3 modern/tests/i2c/run.py
+  test-sci:
+    image: dsm232-modern-builder:local
+    volumes:
+      - .:/work
+    environment:
+      KERNEL_JOBS: ${KERNEL_JOBS:-2}
+      TMPDIR: /tmp
+    command: python3 modern/tests/sci/run.py
+  test-usb:
+    image: dsm232-modern-builder:local
+    volumes:
+      - .:/work
+    environment:
+      KERNEL_JOBS: ${KERNEL_JOBS:-2}
+      TMPDIR: /tmp
+    command: python3 modern/tests/usb/run.py
+  test-timer:
+    image: dsm232-modern-builder:local
+    volumes:
+      - .:/work
+    environment:
+      KERNEL_JOBS: ${KERNEL_JOBS:-2}
+      TMPDIR: /tmp
+    command: python3 modern/tests/timer/run.py
+  test-watchdog:
+    image: dsm232-modern-builder:local
+    volumes:
+      - .:/work
+    environment:
+      KERNEL_JOBS: ${KERNEL_JOBS:-2}
+      TMPDIR: /tmp
+    command: python3 modern/tests/watchdog/run.py
+  test-wifi:
+    image: dsm232-modern-builder:local
+    build:
+      context: ./modern
+    depends_on:
+      prepare-vendor-runtime:
+        condition: service_completed_successfully
+    volumes:
+      - .:/work
+    command: python3 modern/tests/wifi/run.py
+  test-media:
+    image: dsm232-media-tester:local
+    build:
+      context: ./modern/tests/media
+    depends_on:
+      prepare-vendor-runtime:
+        condition: service_completed_successfully
+    volumes:
+      - .:/work
+    environment:
+      KERNEL_JOBS: ${KERNEL_JOBS:-2}
+      TMPDIR: /tmp
+    command: python3 modern/tests/media/run.py
+  test-storage:
+    image: dsm232-modern-builder:local
+    build:
+      context: ./modern
+    volumes:
+      - .:/work
+    environment:
+      KERNEL_JOBS: ${KERNEL_JOBS:-2}
+      TMPDIR: /tmp
+    command: python3 modern/tests/storage/run.py
+  test-display:
+    image: dsm232-display-tester:local
+    build:
+      context: ./modern/tests/display
+    volumes:
+      - .:/work
+    environment:
+      KERNEL_JOBS: ${KERNEL_JOBS:-2}
+      TMPDIR: /tmp
+    command: python3 modern/tests/display/run.py
+  test-irq:
+    image: dsm232-modern-builder:local
+    build:
+      context: ./modern
+    volumes:
+      - .:/work
+    environment:
+      KERNEL_JOBS: ${KERNEL_JOBS:-2}
+      TMPDIR: /tmp
+    command: python3 modern/tests/irq/run.py
+  test-security:
+    image: dsm232-security-auditor:local
+    build:
+      context: ./modern/tests/security
+    depends_on:
+      prepare-vendor-runtime:
+        condition: service_completed_successfully
+    volumes:
+      - .:/work
+    command: /bin/bash -c 'python3 modern/tests/security/compare-core.py && python3 modern/tests/security/compare-channel.py && python3 modern/tests/security/compare-frontend.py'
+  prepare-vendor-runtime:
+    image: dsm232-vendor-runtime-builder:local
     build:
       context: ./dsm232
+    command: /bin/bash /scripts/prepare-vendor-runtime.sh
     volumes:
-      - ./build:/env/ott/images
-  build-dsm260-image:
+      - ./runtime:/runtime
+      - ./modern/runtime:/scripts:ro
+  build-usb-ts:
+    image: dsm232-vendor-runtime-builder:local
+    network_mode: none
+    volumes:
+      - .:/work
+    entrypoint: ["/bin/sh", "/work/modern/runtime/build-usb-ts.sh"]
+  build-modern-kernel:
+    depends_on:
+      prepare-vendor-runtime:
+        condition: service_completed_successfully
+    image: dsm232-modern-builder:local
     build:
-      context: ./dsm260
+      context: ./modern
     volumes:
-      - ./build_dsm260:/env/dsm260_GPL/dongle/img
-  make-cameohax-image:
+      - .:/work
+    environment:
+      KERNEL_JOBS: ${KERNEL_JOBS:-2}
+      ROOTFS_PROFILE: ${ROOTFS_PROFILE:-rescue}
+      BUILD_OUTPUT: ${BUILD_OUTPUT:-/work/build-modern}
+      DSM232_START_MODE: ${DSM232_START_MODE:-rescue}
+  check-main-app:
+    image: dsm232-runtime-checker:local
     build:
-      context: ./dsm232
-    command: ./gshock/gshock.sh
+      context: ./modern/runtime
+    network_mode: none
+    depends_on:
+      prepare-vendor-runtime:
+        condition: service_completed_successfully
     volumes:
-      - ./build:/env/ott/images:ro
-      - ./gshock:/env/ott/gshock:ro
-      - ./app:/env/ott/app
+      - .:/work

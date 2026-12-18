@@ -1,0 +1,8 @@
+config CNC_SDIO_KUNIT_TEST
+	bool "CNC1800L SDIO command and initialization tests"
+	depends on KUNIT && UML && HAS_IOMEM && !INDIRECT_IOMEM
+	select MMC
+	select REGMAP
+	select UML_DMA_EMULATION
+	select IRQ_DOMAIN
+	select COMMON_CLK

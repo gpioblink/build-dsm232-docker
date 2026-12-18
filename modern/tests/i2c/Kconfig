@@ -1,0 +1,4 @@
+config CNC_I2C_KUNIT_TEST
+	bool "CNC1800L native and legacy I2C transaction tests"
+	depends on KUNIT && UML && HAS_IOMEM && !INDIRECT_IOMEM
+	select I2C

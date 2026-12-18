@@ -1,0 +1,7 @@
+config CNC_PINMUX_KUNIT_TEST
+	bool "DSM232 legacy pinmux registration and shared regmap tests"
+	depends on KUNIT && UML && HAS_IOMEM && !INDIRECT_IOMEM
+	select REGMAP
+	select PROC_FS
+	select GPIOLIB
+	select GPIOLIB_IRQCHIP

@@ -1,0 +1,6 @@
+config CNC_WATCHDOG_KUNIT_TEST
+	bool "CNC1800L watchdog publication and userspace ABI"
+	depends on KUNIT && UML && HAS_IOMEM && !INDIRECT_IOMEM
+	select PROC_FS
+	select WATCHDOG
+	select WATCHDOG_CORE

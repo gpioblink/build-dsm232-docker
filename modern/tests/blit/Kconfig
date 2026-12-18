@@ -1,0 +1,5 @@
+config CNC_BLIT_KUNIT_TEST
+	bool "CNC1800L blitter command engine and DMA ownership"
+	depends on KUNIT && UML
+	select UML_DMA_EMULATION
+	select PROC_FS
