@@ -1,0 +1,10 @@
+{
+  "profile": "usb-media",
+  "repository": "gpioblink/build-dsm232-docker",
+  "schema": 1,
+  "source_base": "c25b4b200beecbc2092c1cc4a8ac21e59cd2e0e6",
+  "source_bundle_sha256": "ec297aeb1a38f28a0ade80fefd8fb82b0b742f100d10f91233c8e48b6de2de84",
+  "source_commit": "a92699610c669c76a50be937f8fc3aae98a7a609",
+  "source_ref": "refs/heads/kernel/public-dsm232-7.3-usb-media-full-width-mount",
+  "source_tree": "c2d5c7faca2e9827aa4d47f3135e8f2862df503c"
+}
