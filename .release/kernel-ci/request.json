@@ -1,0 +1,10 @@
+{
+  "profile": "hdmi-shell",
+  "repository": "gpioblink/build-dsm232-docker",
+  "schema": 1,
+  "source_base": "c25b4b200beecbc2092c1cc4a8ac21e59cd2e0e6",
+  "source_bundle_sha256": "50d2dc551f8a714e117769c7dc4699a92b99030d32c993e498a07cfd5003af14",
+  "source_commit": "5f925332ba43486c8e7f2f4b8026176d807d7939",
+  "source_ref": "refs/heads/kernel/public-dsm232-7.3-hdmi-shell",
+  "source_tree": "7e54780d58850f223f91d5dabd0e41bab099a8c5"
+}

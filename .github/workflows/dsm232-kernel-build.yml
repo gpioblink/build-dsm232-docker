@@ -1,0 +1,77 @@
+name: DSM-232 HDMI shell kernel build
+on:
+  push:
+    branches:
+      - 'release/dsm232-kernel-build-*'
+    paths:
+      - '.release/kernel-ci/**'
+      - '.github/workflows/dsm232-kernel-build.yml'
+permissions:
+  contents: read
+concurrency:
+  group: dsm232-kernel-build-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == 'gpioblink/build-dsm232-docker'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    env:
+      KERNEL_JOBS: '2'
+    steps:
+      - name: Check out the build request
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Import the exact kernel source
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/dsm232-build-evidence"
+          python3 .release/kernel-ci/kernel_ci.py import \
+            --bootstrap "$GITHUB_WORKSPACE" \
+            --destination "$RUNNER_TEMP/dsm232-source" \
+            2>&1 | tee "$RUNNER_TEMP/dsm232-build-evidence/source-import.log"
+      - name: Build and verify the RAM image
+        timeout-minutes: 85
+        shell: bash
+        run: >
+          bash .release/kernel-ci/build.sh build
+          "$GITHUB_WORKSPACE" "$RUNNER_TEMP/dsm232-source"
+          "$RUNNER_TEMP/dsm232-build-evidence" "$RUNNER_TEMP/dsm232-kernel-files"
+      - name: Store the exact RAM image and build provenance
+        id: candidate
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: dsm232-kernel-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/dsm232-kernel-files/
+          if-no-files-found: error
+          retention-days: 90
+          compression-level: 0
+      - name: Record artifact receipt
+        shell: bash
+        env:
+          ARTIFACT_ID: ${{ steps.candidate.outputs.artifact-id }}
+          ARTIFACT_DIGEST: ${{ steps.candidate.outputs.artifact-digest }}
+          ARTIFACT_URL: ${{ steps.candidate.outputs.artifact-url }}
+        run: |
+          printf '%s\n' "$ARTIFACT_ID" "$ARTIFACT_DIGEST" "$ARTIFACT_URL" \
+            > "$RUNNER_TEMP/dsm232-build-evidence/kernel-artifact.txt"
+          printf 'HDMI shell RAM image: %s\n\nSHA-256: `%s`\n' "$ARTIFACT_URL" \
+            "$(sha256sum "$RUNNER_TEMP/dsm232-kernel-files/uImage" | cut -d ' ' -f 1)" \
+            >> "$GITHUB_STEP_SUMMARY"
+      - name: Run peripheral and serial software tests
+        timeout-minutes: 240
+        shell: bash
+        run: >
+          bash .release/kernel-ci/build.sh test
+          "$GITHUB_WORKSPACE" "$RUNNER_TEMP/dsm232-source"
+          "$RUNNER_TEMP/dsm232-build-evidence" "$RUNNER_TEMP/dsm232-kernel-files"
+      - name: Store build and test evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: dsm232-build-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/dsm232-build-evidence/
+          if-no-files-found: warn
+          retention-days: 90
