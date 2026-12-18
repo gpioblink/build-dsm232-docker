@@ -1,0 +1,10 @@
+{
+  "profile": "usb-media",
+  "repository": "gpioblink/build-dsm232-docker",
+  "schema": 1,
+  "source_base": "c25b4b200beecbc2092c1cc4a8ac21e59cd2e0e6",
+  "source_bundle_sha256": "a05703653891e3deb21a4aadd2691af6500e70e19049ae092cdf236f5d62f908",
+  "source_commit": "1811840678a8ea933719887fb5b458ecb1c5f9dd",
+  "source_ref": "refs/heads/kernel/public-dsm232-7.3-usb-media-retain-hdmi",
+  "source_tree": "7b05a41779a9e58fdd3dc354125d0a20f27936a8"
+}
