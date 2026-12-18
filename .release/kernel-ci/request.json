@@ -1,0 +1,10 @@
+{
+  "profile": "vendor-gui",
+  "repository": "gpioblink/build-dsm232-docker",
+  "schema": 1,
+  "source_base": "c25b4b200beecbc2092c1cc4a8ac21e59cd2e0e6",
+  "source_bundle_sha256": "1253be14e6b8713728e33b5d472cc2bd77f56d378056282595a9c94c326fe01c",
+  "source_commit": "4d9572055ef6ea5ece146c6e9c74abcc0be81c33",
+  "source_ref": "refs/heads/kernel/public-dsm232-7.3-ram-hdmi-welcome",
+  "source_tree": "fc82530f354c6c95c5177ae46984c75b23132300"
+}
