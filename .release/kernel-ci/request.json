@@ -1,0 +1,10 @@
+{
+  "profile": "usb-media",
+  "repository": "gpioblink/build-dsm232-docker",
+  "schema": 1,
+  "source_base": "c25b4b200beecbc2092c1cc4a8ac21e59cd2e0e6",
+  "source_bundle_sha256": "ab0cf04395595c5d01dcc29a86565f9eb153735d980743dbe088ab3bbe5705db",
+  "source_commit": "61fa487dbc345efdbe10aefafe603176f15626a2",
+  "source_ref": "refs/heads/kernel/public-dsm232-7.3-usb-media-bounded-log",
+  "source_tree": "7496fd694b3ba604f45bf29526312728de8455eb"
+}
