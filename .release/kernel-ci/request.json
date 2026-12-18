@@ -1,0 +1,10 @@
+{
+  "profile": "vendor-gui",
+  "repository": "gpioblink/build-dsm232-docker",
+  "schema": 1,
+  "source_base": "c25b4b200beecbc2092c1cc4a8ac21e59cd2e0e6",
+  "source_bundle_sha256": "55e11a3f5e63e9262622f7ab2e2df75f7db6be932191327ef7a1eeb3f3f87b2c",
+  "source_commit": "e1e6c9ed1a74a32eb3709c74b41d15e1c86f52fb",
+  "source_ref": "refs/heads/kernel/public-dsm232-7.3-ram",
+  "source_tree": "6c3e7a6f690b199f1a33b0453ce13a94f5293230"
+}
