@@ -1,0 +1,10 @@
+{
+  "profile": "usb-media",
+  "repository": "gpioblink/build-dsm232-docker",
+  "schema": 1,
+  "source_base": "c25b4b200beecbc2092c1cc4a8ac21e59cd2e0e6",
+  "source_bundle_sha256": "bc62946a92d8228cb4797dd66e37703aa59bb5b8c9201f6516b58e1cbc950dde",
+  "source_commit": "9bc6ce5feb29b803d1b5b2d7fdbed60176eb3e83",
+  "source_ref": "refs/heads/fix/media-playback-warnings",
+  "source_tree": "01cc2d3509cf7581222371d0a956777df376960a"
+}
