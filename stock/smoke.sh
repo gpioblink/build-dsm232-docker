@@ -27,3 +27,17 @@ grep -q 'fstat64(' /tmp/player.trace
 "${q[@]}" /obj/large-file-arm-test 2>/tmp/lfs.trace
 grep -q 'fstat64(' /tmp/lfs.trace
 grep -q 'lstat64(' /tmp/lfs.trace
+# Validate the separately linked SDK decoder's file-size check. A dummy HDMI
+# marker stops it immediately afterward, before any hardware calls.
+root=/tmp/worker-check
+mkdir -p "$root/mnt/dsm232-media" "$root/dev"
+ln -s "$r/lib" "$root/lib"
+ln -s "$r/usr" "$root/usr"
+touch "$root/dev/cnc_hdmi"
+truncate -s 2684702939 "$root/mnt/dsm232-media/large.mp4"
+rc=0
+qemu-arm-static -L "$root" -cpu arm1176 -r 2.6.32 -E LD_LIBRARY_PATH=/usr/lib:/lib \
+    "$r/usr/sbin/play-usb-ts" /mnt/dsm232-media/large.mp4 3 3>/dev/null 2>/tmp/worker.log || rc=$?
+test "$rc" = 2
+grep -qx 'HDMI transmitter is owned by the kernel' /tmp/worker.log
+echo 'PASS: SDK worker accepts 2684702939-byte MP4 before HDMI initialization'
