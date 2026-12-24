@@ -1,0 +1,32 @@
+name: DSM-232 H.264 compatibility tools
+on:
+  push:
+    branches: [fix/dsm232-avc-compatibility]
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build and check the conversion kit
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          mkdir out
+          git rev-parse HEAD > out/source-commit.txt
+          ffmpeg -version > out/ffmpeg.txt
+          cp tools/{prepare-video.py,test-prepare-video.py,AVC.md} out/
+          cd out
+          python3 test-prepare-video.py | tee test-results.txt
+          sha256sum ./* > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: dsm232-avc-tools-${{ github.sha }}
+          path: out/
+          if-no-files-found: error
