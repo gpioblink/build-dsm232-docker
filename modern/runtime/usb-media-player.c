@@ -66,6 +66,7 @@ struct volume {
 	char path[PATH_MAX];
 	dev_t device;
 	uint64_t sequence;
+	bool fat;
 };
 
 static volatile sig_atomic_t stopping;
@@ -243,11 +244,11 @@ static bool same_volume(const struct volume *volume)
 	       current.sequence == volume->sequence;
 }
 
-static bool readonly_mount(const char *device)
+static bool readonly_mount(struct volume *volume)
 {
 	unsigned long flags = MS_RDONLY | MS_NOSUID | MS_NODEV | MS_NOEXEC;
-	return !mount(device, MEDIA_ROOT, "vfat", flags, "utf8=1") ||
-	       !mount(device, MEDIA_ROOT, "ext4", flags, "noload");
+	volume->fat = !mount(volume->path, MEDIA_ROOT, "vfat", flags, "utf8=1,umask=0077");
+	return volume->fat || !mount(volume->path, MEDIA_ROOT, "ext4", flags, "noload");
 }
 
 static bool mount_tracks(struct volume *volume, struct tracks *tracks)
@@ -255,6 +256,7 @@ static bool mount_tracks(struct volume *volume, struct tracks *tracks)
 	struct dirent **entries;
 	int count = scandir("/sys/class/block", &entries, NULL, alphasort);
 	bool found = false;
+	struct volume fallback = {0};
 
 	if (count < 0)
 		return false;
@@ -263,12 +265,14 @@ static bool mount_tracks(struct volume *volume, struct tracks *tracks)
 
 		if (!found && !stopping && name[0] != '.' && usb_block_device(name)) {
 			snprintf(volume->path, sizeof(volume->path), "/dev/%s", name);
-			if (inspect_volume(volume) && readonly_mount(volume->path)) {
-				if (!scan_tracks(tracks, MEDIA_ROOT, 0) && tracks->count &&
-				    same_volume(volume)) {
+			if (inspect_volume(volume) && readonly_mount(volume)) {
+				bool scanned = !scan_tracks(tracks, MEDIA_ROOT, 0) && same_volume(volume);
+				if (scanned && tracks->count) {
 					qsort(tracks->paths, tracks->count, sizeof(*tracks->paths), compare_tracks);
 					found = true;
 				} else {
+					if (scanned && volume->fat && !fallback.fat)
+						fallback = *volume;
 					free_tracks(tracks);
 					umount2(MEDIA_ROOT, MNT_DETACH);
 				}
@@ -277,6 +281,11 @@ static bool mount_tracks(struct volume *volume, struct tracks *tracks)
 		free(entries[i]);
 	}
 	free(entries);
+	/* A settings-only drive can still bootstrap a wireless remote. */
+	if (!found && fallback.fat && same_volume(&fallback) && readonly_mount(&fallback)) {
+		*volume = fallback;
+		found = true;
+	}
 	return found;
 }
 
@@ -419,6 +428,7 @@ static pid_t start_track(const char *path, int *heartbeat_fd)
 struct controls {
 	char actions[4][12];
 	char led[8];
+	const char *persistence;
 	bool paused, stopped, display;
 	struct selection sel;
 };
@@ -484,6 +494,8 @@ static bool command(struct controls *c, size_t count, const char *line)
 	return true;
 }
 
+#include "usb-media-store.h"
+
 static void json_name(FILE *out, const char *path)
 {
 	fputc('"', out);
@@ -503,8 +515,8 @@ static void publish(const struct controls *c, const struct tracks *tracks)
 	FILE *out = fopen(STATUS ".tmp", "w");
 	if (!out)
 		return;
-	fprintf(out, "{\"state\":\"%s\",\"index\":%zu,\"led\":\"%s\",\"actions\":[",
-		state, c->sel.index, c->led);
+	fprintf(out, "{\"state\":\"%s\",\"index\":%zu,\"led\":\"%s\",\"persistence\":\"%s\",\"actions\":[",
+		state, c->sel.index, c->led, c->persistence);
 	for (unsigned i = 0; i < 4; i++)
 		fprintf(out, "%s\"%s\"", i ? "," : "", c->actions[i]);
 	fputs("],\"tracks\":[", out);
@@ -615,10 +627,11 @@ static bool read_command(int fd, char line[128])
 
 static void supervise(int fifo, pid_t *logger)
 {
-	struct controls c = {.actions = {"next", "display", "prev", "toggle"}, .led = "auto"};
+	struct controls c = {.actions = {"next", "display", "prev", "toggle"}, .led = "auto",
+			     .persistence = "untested"};
 	struct tracks tracks = {0};
 	struct volume volume = {0};
-	struct button button = {.fd = -1};
+	struct button button = {.fd = open_gpio(BUTTON_LINE, false), .stable = -1, .candidate = -1};
 	struct light led = {.fd = open_gpio(2, true), .value = -1};
 	uint64_t device_check = 0, button_check = 0, retry_at = 0, last_heartbeat = 0, stopping_at = 0;
 	bool ready = false, dirty = true, removed = false, idle = false, killed = false;
@@ -628,20 +641,49 @@ static void supervise(int fifo, pid_t *logger)
 
 	printf("GPIO2 LED %s\n", led.fd < 0 ? "unavailable" : "ready");
 	unlink(PAUSE_FILE);
+	unlink("/run/force-ap");
+	unlink("/run/boot-ready");
+	unlink("/run/wifi.boot");
+	if (button.fd >= 0) {
+		printf("PBC button ready (GPIO9)\n");
+		/* Leave the usual gesture recognizer unarmed until first release. */
+		for (unsigned i = 0; i < 5; i++) {
+			if (i)
+				wait_ms(20);
+			poll_button(&button, now_ms());
+		}
+		if (button.stable == 1 && button.candidate == 1) {
+			mark("/run/force-ap");
+			printf("PBC held during startup, requesting temporary AP\n");
+		}
+	}
+	bool mounted = false, boot = true;
+	uint64_t boot_timeout = now_ms() + 6000, wifi_check = 0;
 	while (!stopping || child > 0) {
 		reap_logger(logger);
 		uint64_t now = now_ms();
 		bool replace = false;
 		if (!stopping && !removed && now >= device_check) {
 			device_check = now + 500;
-			if (!tracks.count) {
+			if (!mounted) {
 				if (mount_tracks(&volume, &tracks)) {
+					mounted = true;
+					restore_settings(&c, &volume, boot);
 					printf("Found %zu track(s) on %s\n", tracks.count, volume.path);
 					replace = dirty = true;
 				}
 			} else if (!same_volume(&volume)) {
 				removed = replace = true;
 			}
+		}
+		if (boot && (mounted || now >= boot_timeout)) {
+			if (mark("/run/boot-ready"))
+				boot = false;
+		}
+		const struct volume *active = mounted && !removed ? &volume : NULL;
+		if (now >= wifi_check) {
+			save_wifi(active);
+			wifi_check = now + 100;
 		}
 		if (button.fd < 0 && now >= button_check) {
 			button = (struct button){.fd = open_gpio(BUTTON_LINE, false), .stable = -1, .candidate = -1};
@@ -656,7 +698,14 @@ static void supervise(int fifo, pid_t *logger)
 			dirty = true;
 		}
 		if (fifo >= 0 && read_command(fifo, line)) {
-			replace |= command(&c, tracks.count, line);
+			if (!strncmp(line, "config ", 7)) {
+				char data[STORE_LIMIT];
+				snprintf(data, sizeof(data), "%s\n", line);
+				if (restore_buttons(&c, data))
+					save_buttons(&c, active);
+			} else {
+				replace |= command(&c, tracks.count, line);
+			}
 			dirty = true;
 		}
 		if (dirty) {
@@ -672,7 +721,7 @@ static void supervise(int fifo, pid_t *logger)
 			publish(&c, &tracks);
 			dirty = false;
 		}
-		update_led(&led, c.led, tracks.count ? &volume : NULL, now);
+		update_led(&led, c.led, active, now);
 		if (replace)
 			retry_at = now;
 		if (child > 0) {
@@ -720,7 +769,8 @@ static void supervise(int fifo, pid_t *logger)
 			if (umount2(MEDIA_ROOT, MNT_DETACH))
 				perror("unmount USB media");
 			c.sel = (struct selection){0};
-			c.paused = c.stopped = removed = false;
+			c.paused = c.stopped = removed = mounted = false;
+			c.persistence = "untested";
 			dirty = true;
 		} else if (!stopping && now >= retry_at) {
 			idle = !tracks.count || c.stopped || c.sel.failed;
@@ -736,7 +786,7 @@ static void supervise(int fifo, pid_t *logger)
 		update_card(ready && !stopping_at, &c.display, now);
 		wait_ms(20);
 	}
-	if (tracks.count) {
+	if (mounted) {
 		free_tracks(&tracks);
 		umount2(MEDIA_ROOT, MNT_DETACH);
 	}

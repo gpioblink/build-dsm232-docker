@@ -93,6 +93,61 @@ static void assert_click_policy(void)
 	assert(selected.index == 0);
 }
 
+static void assert_store(void)
+{
+	char work[] = "/tmp/dsm232-store-test.XXXXXX";
+	char data[STORE_LIMIT];
+	const char *wifi = "sta\n74657374\n3132333435363738\nwpa2\n";
+	const char *buttons = "config next prev pause toggle on\n";
+	struct controls c = {0};
+
+	assert(wifi_record(wifi));
+	assert(wifi_record("ap\n\n\nopen\n"));
+	assert(wifi_record("sta\n74657374\n\nopen\n"));
+	assert(wifi_record("sta\n74657374\n3132333435\nwep\n"));
+	assert(!wifi_record("ap\n\n3132\nopen\n"));
+	assert(!wifi_record("sta\n74657374\n3132\nopen\n"));
+	assert(!wifi_record("sta\n74657374\n3132\nwpa2\n"));
+	assert(!wifi_record("sta\n74657374\n3132\nwep\n"));
+	assert(!wifi_record("sta\n74657374\n\nopen\nextra\n"));
+	assert(!wifi_record("sta\nzz\n\nopen\n"));
+	assert(!wifi_record("sta\n123\n\nopen\n"));
+	assert(!wifi_record("sta\n\n\nopen\n"));
+	assert(!wifi_record("sta\n74657374\n\nopen"));
+	assert(!persist(NULL, WIFI_SETTINGS, WIFI_MAGIC, wifi));
+	assert(!persist(&(struct volume){0}, WIFI_SETTINGS, WIFI_MAGIC, wifi));
+
+	assert(mkdtemp(work));
+	int dir = open(work, O_RDONLY | O_CLOEXEC | O_DIRECTORY);
+	assert(dir >= 0);
+	assert(!read_record(dir, WIFI_SETTINGS, WIFI_MAGIC, data));
+	assert(safe_replace(dir, WIFI_SETTINGS, WIFI_MAGIC, wifi));
+	assert(safe_replace(dir, BUTTON_SETTINGS, BUTTON_MAGIC, buttons));
+	assert(read_record(dir, BUTTON_SETTINGS, BUTTON_MAGIC, data) == 1);
+	assert(!strcmp(data, buttons) && restore_buttons(&c, data));
+	assert(!restore_buttons(&c, "config next stop bad toggle on\n"));
+	assert(!restore_buttons(&c, "config next prev pause toggle on\nplay\n"));
+	assert(!restore_buttons(&c, "next\n"));
+	assert(!strcmp(c.actions[1], "prev") && !strcmp(c.led, "on"));
+	assert(!safe_replace(dir, WIFI_SETTINGS, BUTTON_MAGIC, buttons));
+	assert(read_record(dir, WIFI_SETTINGS, WIFI_MAGIC, data) == 1 && !strcmp(data, wifi));
+	assert(safe_replace(dir, WIFI_SETTINGS, WIFI_MAGIC, "ap\n\n\nopen\n"));
+	assert(read_record(dir, WIFI_SETTINGS, WIFI_MAGIC, data) == 1 && !strcmp(data, "ap\n\n\nopen\n"));
+	assert(!symlinkat(WIFI_SETTINGS, dir, "link"));
+	assert(!safe_replace(dir, "link", WIFI_MAGIC, wifi));
+	assert(!unlinkat(dir, "link", 0));
+	assert(!unlinkat(dir, BUTTON_SETTINGS, 0));
+	assert(!unlinkat(dir, WIFI_SETTINGS, 0));
+	/* A pre-existing unrelated file with the same name must survive. */
+	int fd = openat(dir, WIFI_SETTINGS, O_CREAT | O_EXCL | O_WRONLY, 0600);
+	assert(fd >= 0 && write(fd, "personal", 8) == 8 && !close(fd));
+	assert(!safe_replace(dir, WIFI_SETTINGS, WIFI_MAGIC, wifi));
+	assert(read_record(dir, WIFI_SETTINGS, "", data) == 1 && !strcmp(data, "personal"));
+	assert(!unlinkat(dir, WIFI_SETTINGS, 0));
+	assert(!close(dir));
+	assert(!rmdir(work));
+}
+
 static void assert_remote_policy(void)
 {
 	struct controls c = {0};
@@ -266,6 +321,7 @@ int main(int argc, char **argv)
 	assert_discovery();
 	assert_click_policy();
 	assert_remote_policy();
+	assert_store();
 	assert_playback_policy();
 	assert_hdmi_capabilities();
 	puts("PASS: USB discovery, GPIO9, track policy, EOF, EDID and source DAR");
