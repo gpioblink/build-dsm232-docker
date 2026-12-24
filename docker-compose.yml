@@ -11,6 +11,8 @@ services:
       context: ./dsm260
     volumes:
       - ./build_dsm260:/env/dsm260_GPL/dongle/img
+      - ./dsm260/build-lean.sh:/tmp/build-lean.sh:ro
+    command: ["bash", "/tmp/build-lean.sh"]
   make-cameohax-image:
     build:
       context: ./dsm232

@@ -1,0 +1,51 @@
+name: DSM-260 minimal RAM image
+on:
+  push:
+    branches: ['fix/dsm260-minimal-actions*']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check the D-Link GPL input and prepare the original SDK
+        run: |
+          set -euo pipefail
+          mkdir out sdk
+          git rev-parse HEAD >out/source-commit.txt
+          git rev-parse 'HEAD^{tree}' >out/source-tree.txt
+          curl -fSL --retry 3 --max-time 900 -o sdk/gpl.tar.gz \
+            'https://dlink-gpl.s3.amazonaws.com/GPL1400174/DSM-260%20A1_ver1.04.00_FOSS.tar.gz'
+          echo '3754b24cf3c295a329fedd0d3bce52791d25e9ec92ed29c66681f14fc275bfac  sdk/gpl.tar.gz' | sha256sum -c -
+          sha256sum sdk/gpl.tar.gz >out/input.sha256
+          sed -e 's|^FROM ubuntu:14.04$|FROM ubuntu:14.04@sha256:64483f3496c1373bfd55348e88694d1c4d0c9b660dee6bfef5e12f43b9933b30|' \
+              -e '/^RUN wget https:.*DSM-260/,+1c COPY gpl.tar.gz /env/gpl.tar.gz\nRUN tar xf gpl.tar.gz --strip-components 2' \
+              dsm260/Dockerfile >out/Dockerfile
+          docker build --progress=plain -t dsm260-sdk:ci -f out/Dockerfile sdk
+          docker image inspect --format '{{.Id}}' dsm260-sdk:ci >out/builder-id.txt
+      - name: Build with only the two desktop installer files removed
+        run: |
+          set -euo pipefail
+          mkdir build_dsm260
+          docker run --rm --network none \
+            -v "$PWD/build_dsm260:/env/dsm260_GPL/dongle/img" \
+            -v "$PWD/dsm260/build-lean.sh:/tmp/build-lean.sh:ro" \
+            dsm260-sdk:ci bash /tmp/build-lean.sh 2>&1 | tee build.log
+          python3 dsm260/ram-image.py build_dsm260/flashfs.img out/DSM260.UIM | tee out/layout.txt
+          grep -Fq 'MirrorOpSender.zip' build.log
+          grep -Fq 'MirrorOpSender.exe' build.log
+          gzip -c build.log >out/build.log.gz
+          cp dsm260/RAM.md out/
+          cd out
+          sha256sum ./* >SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: dsm260-lean-${{ github.run_id }}-${{ github.run_attempt }}
+          path: out/
+          if-no-files-found: error
+          compression-level: 0
