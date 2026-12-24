@@ -1,0 +1,27 @@
+--- a/fs/stat.c
++++ b/fs/stat.c
+@@ -74,5 +74,19 @@
+-	int error = -EINVAL;
+-	int lookup_flags = 0;
+-
+-	if ((flag & ~AT_SYMLINK_NOFOLLOW) != 0)
+-		goto out;
++	int error = -EINVAL;
++	int lookup_flags = 0;
++
++	/* Modern ARM glibc implements fstat(fd) with fstatat64(fd, "",
++	 * AT_EMPTY_PATH). Only the descriptor case needs special handling.
++	 * All other paths still go through the original lookup. */
++	if (flag & 0x1000) {
++		char first;
++		flag &= ~0x1000;
++		if (flag & ~AT_SYMLINK_NOFOLLOW)
++			return -EINVAL;
++		if (get_user(first, filename))
++			return -EFAULT;
++		if (!first && dfd >= 0)
++			return vfs_fstat(dfd, stat);
++	}
++
++	if ((flag & ~AT_SYMLINK_NOFOLLOW) != 0)
++		goto out;

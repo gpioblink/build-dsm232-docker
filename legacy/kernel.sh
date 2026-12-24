@@ -18,6 +18,7 @@ if ! test -e "$tree/.sdk-configured"; then
         cp "$ROOTDIR/dlink/kernel-patch/${pair%%:*}" "$tree/${pair#*:}"
     done
     cp "$ROOTDIR/dlink/config/kernel.config" "$tree/.config"
+    patch --batch --fuzz=0 -d "$tree" -p1 < /src/legacy/fstatat.patch
     touch "$tree/.sdk-configured"
 fi
 cd "$tree"
