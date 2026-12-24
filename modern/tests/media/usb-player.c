@@ -93,6 +93,80 @@ static void assert_click_policy(void)
 	assert(selected.index == 0);
 }
 
+static void assert_remote_policy(void)
+{
+	struct controls c = {0};
+	assert(!command(&c, 0, "config next display prev toggle auto"));
+	assert(!strcmp(c.actions[1], "display") && !strcmp(c.led, "auto"));
+	assert(!command(&c, 0, "config pause prev toggle play off"));
+	assert(!command(&c, 0, "config bad prev toggle play on"));
+	assert(!command(&c, 0, "config next display prev toggle invalid"));
+	assert(!strcmp(c.actions[0], "pause") && !strcmp(c.led, "off"));
+	assert(!command(&c, 0, "display") && c.display);
+	assert(!command(&c, 0, "prev"));
+	assert(command(&c, 4, "prev") && c.sel.index == 3);
+	assert(command(&c, 4, "next") && c.sel.index == 0);
+	assert(command(&c, 4, "select 2") && c.sel.index == 2);
+	assert(!command(&c, 4, "select 4") && c.sel.index == 2);
+	assert(!command(&c, 4, "select 3a") && c.sel.index == 2);
+	assert(!command(&c, 4, "toggle") && c.paused);
+	assert(!command(&c, 4, "play") && !c.paused);
+	assert(!command(&c, 4, "pause") && c.paused);
+	assert(command(&c, 4, "restart") && !c.paused && c.sel.index == 2);
+	assert(command(&c, 4, "stop") && c.stopped);
+	assert(command(&c, 4, "toggle") && !c.stopped);
+
+	/* Hold on startup must not trigger the long press. */
+	struct button b = {.stable = -1, .candidate = -1};
+	assert(!gesture(&b, 1, 0));
+	assert(!gesture(&b, 1, 60));
+	assert(!gesture(&b, 1, 1500));
+	assert(!gesture(&b, 0, 1600));
+	assert(!gesture(&b, 0, 1660));
+	assert(!gesture(&b, 1, 1800));
+	assert(!gesture(&b, 1, 1860));
+	assert(!gesture(&b, 1, 2759));
+	assert(gesture(&b, 1, 2760) == LONG_PRESS);
+	assert(!gesture(&b, 1, 5200));
+	assert(!gesture(&b, 0, 5300));
+	assert(!gesture(&b, 0, 5360));
+	assert(!gesture(&b, 0, 6000));
+	for (unsigned n = 1; n <= 3; n++) {
+		uint64_t t = 6000 + n * 2000;
+		for (unsigned i = 0; i < n; i++, t += 240) {
+			assert(!gesture(&b, 1, t));
+			assert(!gesture(&b, 1, t + 60));
+			assert(!gesture(&b, 0, t + 120));
+			assert(gesture(&b, 0, t + 180) == (i == 2 ? TRIPLE_PRESS : NONE));
+		}
+		assert(!gesture(&b, 0, t + 319));
+		assert(gesture(&b, 0, t + 320) == (n == 1 ? SINGLE : n == 2 ? DOUBLE_PRESS : NONE));
+		assert(!gesture(&b, 0, t + 600));
+	}
+
+	FILE *stream = tmpfile();
+	assert(stream);
+	json_name(stream, "test/日本語\n\"\\");
+	rewind(stream);
+	char name[128];
+	assert(fgets(name, sizeof(name), stream));
+	assert(!strcmp(name, "\"test/日本語\\u000a\\u0022\\u005c\""));
+	rewind(stream);
+	fputs("Wi-Fi\nhttp://192.168.8.1/\n", stream);
+	rewind(stream);
+	uint32_t *image = calloc(320 * 180, sizeof(uint32_t));
+	assert(image);
+	draw_card(image, 320, 320, 180, stream);
+	bool white = false, teal = false;
+	for (int i = 0; i < 320 * 180; i++) {
+		white |= image[i] == 0xffffffff;
+		teal |= image[i] == 0xff51e2cc;
+	}
+	assert(white && teal && !image[0]);
+	free(image);
+	fclose(stream);
+}
+
 static void assert_playback_policy(void)
 {
 	struct media_progress progress = {0};
@@ -191,6 +265,7 @@ int main(int argc, char **argv)
 	}
 	assert_discovery();
 	assert_click_policy();
+	assert_remote_policy();
 	assert_playback_policy();
 	assert_hdmi_capabilities();
 	puts("PASS: USB discovery, GPIO9, track policy, EOF, EDID and source DAR");

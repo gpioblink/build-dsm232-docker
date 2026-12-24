@@ -222,6 +222,7 @@ static void tune_active_output(CSTVOUT_HANDLE tvout, struct output_tuning *outpu
 static int watch_media(CSTVOUT_HANDLE tvout, struct output_tuning *output)
 {
     struct media_progress progress = { .moved_at = monotonic_ms() };
+    bool paused = false;
 
     while (!interrupted) {
         enum playback_result result;
@@ -241,6 +242,23 @@ static int watch_media(CSTVOUT_HANDLE tvout, struct output_tuning *output)
             return -1;
         }
 
+        /* Keep all SDK calls on this thread. The supervisor owns this
+         * volatile marker, including while the SDK opens a new file. */
+        bool want_pause = access("/run/media.pause", F_OK) == 0;
+        if (want_pause && !paused && status == PLAYER_STATUS_PLAY) {
+            if (!media_result("CNC_Media_Pause", CNC_Media_Pause()))
+                paused = true;
+        } else if (!want_pause && paused) {
+            if (!media_result("CNC_Media_Resume", CNC_Media_Resume()))
+                paused = false;
+        }
+        if (paused) {
+            progress.moved_at = monotonic_ms();
+            progress.near_end = false;
+            if (wait_ms(100))
+                break;
+            continue;
+        }
         uint32_t current = CNC_Media_GetPlayCurMs();
         if (status == PLAYER_STATUS_PLAY && current > 0)
             tune_active_output(tvout, output);
@@ -313,8 +331,9 @@ int main(int argc, char **argv)
     struct output_tuning tuning = {false, false, false, false};
     int code = 1, notify = 0, tvout_enabled = 0, av = 0;
 
-    if (argc != 3 || strncmp(argv[1], MEDIA_ROOT, sizeof(MEDIA_ROOT) - 1) ||
-        !usb_media_supported(argv[1])) {
+    bool idle = argc == 3 && !strcmp(argv[1], "--idle");
+    if (argc != 3 || (!idle && (strncmp(argv[1], MEDIA_ROOT, sizeof(MEDIA_ROOT) - 1) ||
+        !usb_media_supported(argv[1])))) {
         fprintf(stderr, "Usage: %s %sFILE.ts|FILE.mp4 HEARTBEAT_FD\n", argv[0], MEDIA_ROOT);
         return 2;
     }
@@ -328,8 +347,8 @@ int main(int argc, char **argv)
     }
     heartbeat_fd = (int)descriptor;
     input = argv[1];
-    if (strlen(input) >= sizeof(params.filename) || lstat(input, &info) ||
-        !S_ISREG(info.st_mode) || info.st_size == 0) {
+    if (!idle && (strlen(input) >= sizeof(params.filename) || lstat(input, &info) ||
+        !S_ISREG(info.st_mode) || info.st_size == 0)) {
         fprintf(stderr, "USB media file is unavailable\n");
         return 2;
     }
@@ -375,7 +394,17 @@ int main(int argc, char **argv)
         goto cleanup;
     }
 
-    if (hide_graphics() || media_result("CNC_Media_Init", CNC_Media_Init()))
+    if (hide_graphics())
+        goto cleanup;
+    /* The parent can now put an overlay on the initialized HDMI output. */
+    write(heartbeat_fd, "R", 1);
+    if (idle) {
+        while (!wait_ms(250))
+            ;
+        code = 0;
+        goto cleanup;
+    }
+    if (media_result("CNC_Media_Init", CNC_Media_Init()))
         goto cleanup;
 
     while (!interrupted) {
