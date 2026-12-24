@@ -1,0 +1,10 @@
+{
+  "profile": "usb-media",
+  "repository": "gpioblink/build-dsm232-docker",
+  "schema": 1,
+  "source_base": "c25b4b200beecbc2092c1cc4a8ac21e59cd2e0e6",
+  "source_bundle_sha256": "994e1afc5924a09a4e6ef67c954b4f151ae4a65c4b10676fa851b54e128c0e0e",
+  "source_commit": "5076eca6b47c50508120f0764e210b2870bffd0f",
+  "source_ref": "refs/heads/fix/hdmi-audio-switch",
+  "source_tree": "12de66f228947267809e4e5e4d805257b21f900a"
+}
