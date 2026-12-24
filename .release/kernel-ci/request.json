@@ -1,0 +1,10 @@
+{
+  "profile": "usb-media-legacy",
+  "repository": "gpioblink/build-dsm232-docker",
+  "schema": 1,
+  "source_base": "c25b4b200beecbc2092c1cc4a8ac21e59cd2e0e6",
+  "source_bundle_sha256": "72dcabec35b73df63f9639e687c1d363c4eeb52241db1e3c1eeffe2a76030910",
+  "source_commit": "a28bae42b0fefdd6180f73bb06d52fbc32b2d770",
+  "source_ref": "refs/heads/kernel/media-legacy",
+  "source_tree": "f81352a118dcced4ea3f6d2149d58b0b5b5d4bcf"
+}
