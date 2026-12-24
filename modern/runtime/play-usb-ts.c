@@ -1,5 +1,6 @@
 /* SDK playback worker for a single USB MPEG-TS or MP4 video. */
 #define _GNU_SOURCE
+#define _FILE_OFFSET_BITS 64
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/fb.h>
