@@ -153,7 +153,7 @@ printf '  #psk="%s"\\n\\tpsk=%064d\\n' "$secret" 0
             self.assertFalse((self.root / 'wifi.unsaved').exists())
             request.unlink()
             self.write('wifi.' + result)
-            self.wait(mode=mode, persistence=result, error='' if result == 'saved' else 'USB save failed')
+            self.wait(mode=mode, persistence=result, error='' if result == 'saved' else 'NAND save failed')
 
 
 if __name__ == '__main__':

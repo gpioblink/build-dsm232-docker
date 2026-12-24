@@ -18,7 +18,7 @@ status()
 {
     warning=$3
     if [ -z "$warning" ] && [ "$persistence" = unsaved ]; then
-        warning="USB save failed"
+        warning="NAND save failed"
     fi
     printf '{"mode":"%s","ip":"%s","error":"%s","persistence":"%s"}\n' \
         "$1" "$2" "$warning" "$persistence" >/run/wifi.json.new &&

@@ -123,7 +123,7 @@ hr{border:0;border-bottom:1px solid var(--line);margin:22px 0}
         <label>Wi-Fi 名（SSID）<input id="ssid" required maxlength="32" autocapitalize="off" spellcheck="false"></label>
         <label>セキュリティ<select id="security"><option value="wpa2">WPA2 パーソナル</option><option value="wep">WEP（旧規格）</option><option value="open">暗号化なし</option></select></label>
         <label id="pass">パスワード<input id="key" type="password" autocomplete="new-password" required maxlength="64"></label>
-        <p>Wi-Fi 名とパスワードは USB メモリ（FAT 形式）の GPLAY.NET に暗号化せずに保存されます。メモリを渡す相手にも読み取れるので、取り扱いにご注意ください。</p>
+        <p>Wi-Fi 名とパスワードは本体の NAND 設定領域に保存します。本体を譲渡するときは、先に「本体が Wi-Fi を作成」を選んで保存してください。</p>
         <p>2.4 GHz の Wi-Fi に対応します。設定は HTTP で送信されます。信頼できるネットワークでのみ操作してください。</p>
       </div>
       <p id="apSave" hidden>本体が Wi-Fi を作成する設定を保存すると、以前の接続先は上書きされます。</p>
@@ -201,12 +201,12 @@ function render({player:p,wifi:w}) {
     unsaved:'USB メモリへの保存を確認できません。次回の起動時には以前の設定に戻ることがあります。'
   };
   $('deviceSave').textContent = saved[p.persistence] || '';
-  $('networkSave').textContent = w.error ? '' : saved[w.persistence] || '';
+  $('networkSave').textContent = w.error ? '' : (saved[w.persistence] || '').replace('USB メモリ','本体');
   $('warning').hidden = !w.error;
   const warnings = {
     'Connection failed':'Wi-Fi に接続できませんでした。Wi-Fi 名とパスワードを確認してください。',
     'Wi-Fi disconnected':'Wi-Fi との接続が切れたため、本体のアクセスポイントに戻りました。',
-    'USB save failed':saved.unsaved,
+    'NAND save failed':'本体への保存に失敗しました。接続は今回のみ有効です。',
     'Invalid Wi-Fi settings':'Wi-Fi の設定内容を確認してください。'
   };
   $('warning').textContent = warnings[w.error] || w.error || '';
