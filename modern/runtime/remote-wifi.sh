@@ -1,9 +1,10 @@
 #!/rescue/busybox sh
-# Single-interface, RAM-only local remote control for the DSM-232 player.
+# Single-interface, local remote control for the DSM-232 player.
 # The SDK also has /dlink binaries with the same names. Use the new nl80211
 # userspace and rescue BusyBox explicitly, including in the DHCP hook.
 umask 077
 unset LD_PRELOAD
+export LC_ALL=C
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 bb=/rescue/busybox
 iw=/cavium/atheros/olca32/image/iw
@@ -12,9 +13,15 @@ wifi=/run/media-wifi
 mode=starting
 children=
 lease=
+persistence=untested
 status()
 {
-    printf '{"mode":"%s","ip":"%s","error":"%s"}\n' "$1" "$2" "$3" >/run/wifi.json.new &&
+    warning=$3
+    if [ -z "$warning" ] && [ "$persistence" = unsaved ]; then
+        warning="USB save failed"
+    fi
+    printf '{"mode":"%s","ip":"%s","error":"%s","persistence":"%s"}\n' \
+        "$1" "$2" "$warning" "$persistence" >/run/wifi.json.new &&
         $bb mv /run/wifi.json.new /run/wifi.json
 }
 screen()
@@ -101,8 +108,12 @@ sta_config()
     [ "${#ssid}" -le 64 ] && [ $((${#ssid} % 2)) = 0 ] || return 1
     case "$keyhex" in *[!A-Fa-f0-9]*) return 1 ;; esac
     [ "${#keyhex}" -le 128 ] || return 1
+    network=$(printf '%s' "$ssid" | $bb xxd -r -p)
+    [ $((${#network} * 2)) = "${#ssid}" ] || return 1
+    case "$network" in *[[:cntrl:]]*) return 1 ;; esac
     key=$(printf '%s' "$keyhex" | $bb xxd -r -p)
     [ $((${#key} * 2)) = "${#keyhex}" ] || return 1
+    case "$key" in *[!\ -~]*) return 1 ;; esac
     printf 'ctrl_interface=%s/wpa\nupdate_config=0\nnetwork={\nssid=%s\nscan_ssid=1\n' "$wifi" "$ssid"
     case "$security" in
         wpa2)
@@ -114,9 +125,6 @@ sta_config()
                 [ "${#key}" -ge 8 ] || return 1
                 # Feed the password on stdin only. The helper also emits a
                 # commented cleartext password; keep only its derived PSK.
-                network=$(printf '%s' "$ssid" | $bb xxd -r -p)
-                [ $((${#network} * 2)) = "${#ssid}" ] || return 1
-                case "$network$key" in *[[:cntrl:]]*) return 1 ;; esac
                 psk=$(printf '%s\n' "$key" | /usr/sbin/wpa_passphrase "$network" 2>/dev/null |
                     $bb sed -n 's/^[[:space:]]psk=\([0-9a-f]*\)$/\1/p')
                 [ "${#psk}" = 64 ] || return 1
@@ -175,29 +183,92 @@ reset_ap()
         screen "Wi-Fi startup failed"
     fi
 }
-request()
+# Treat the boot profile as untrusted data. The exact byte count rejects
+# trailing rows, embedded NULs ignored by the shell and truncated lines.
+read_profile()
 {
+    bytes=$($bb wc -c < "$1") || return 1
+    [ "$bytes" -le 203 ] || return 1
     {
-        IFS= read -r target
-        IFS= read -r ssid
-        IFS= read -r keyhex
-        IFS= read -r security
-    } < "$wifi/request"
-    $bb rm -f "$wifi/request"
-    if [ "$target" = sta ]; then
-        if sta_config > "$wifi/next"; then
-            unset key keyhex
-            stop_radio
-            $bb mv "$wifi/next" "$wifi/sta.conf" && start_sta && return
-            reset_ap "Connection failed"
+        IFS= read -r target && IFS= read -r ssid &&
+            IFS= read -r keyhex && IFS= read -r security
+    } < "$1" || return 1
+    [ "$bytes" -eq $((${#target} + ${#ssid} + ${#keyhex} + ${#security} + 4)) ] || return 1
+    case "$target" in
+        ap) [ -z "$ssid$keyhex" ] && [ "$security" = open ] ;;
+        sta) sta_config > "$wifi/next" ;;
+        *) return 1 ;;
+    esac
+}
+save_profile()
+{
+    persistence=pending
+    status "$mode" "${lease:-$ap_ip}" ""
+    $bb rm -f /run/wifi.saved /run/wifi.unsaved
+    persistence=unsaved
+    if $bb mv "$wifi/request" /run/wifi.save; then
+        attempts=0
+        while [ "$attempts" -lt 10 ]; do
+            $bb sleep 1
+            [ ! -f /run/wifi.unsaved ] || break
+            if [ -f /run/wifi.saved ]; then
+                persistence=saved
+                break
+            fi
+            attempts=$((attempts+1))
+        done
+    fi
+    status "$mode" "${lease:-$ap_ip}" ""
+}
+apply_profile()
+{
+    if ! read_profile "$wifi/request"; then
+        if [ "$1" = boot ]; then
+            reset_ap "Invalid Wi-Fi settings"
         else
-            $bb rm -f "$wifi/next"
-            unset key keyhex
             status "$mode" "${lease:-$ap_ip}" "Invalid Wi-Fi settings"
         fi
-    elif [ "$target" = ap ]; then
-        reset_ap ""
+        return
     fi
+    if [ "$target" = sta ]; then
+        stop_radio
+        if ! $bb mv "$wifi/next" "$wifi/sta.conf" || ! start_sta; then
+            reset_ap "Connection failed"
+            return
+        fi
+    else
+        reset_ap ""
+        [ "$mode" = ap ] || return
+    fi
+    if [ "$1" = user ]; then
+        save_profile
+    else
+        persistence=loaded
+        status "$mode" "${lease:-$ap_ip}" ""
+    fi
+}
+request()
+{
+    apply_profile "$1"
+    unset key keyhex network psk
+    $bb rm -f "$wifi/request" "$wifi/next"
+}
+boot_profile()
+{
+    attempts=0
+    while [ ! -f /run/boot-ready ] && [ "$attempts" -lt 8 ]; do
+        $bb sleep 1
+        attempts=$((attempts+1))
+    done
+    if [ -f /run/force-ap ]; then
+        persistence=bypassed
+    elif [ -f /run/boot-ready ] && [ -f /run/wifi.boot ] &&
+            $bb mv /run/wifi.boot "$wifi/request"; then
+        request boot
+        return
+    fi
+    $bb rm -f /run/wifi.boot
+    start_ap "" || reset_ap ""
 }
 main()
 {
@@ -212,11 +283,11 @@ main()
     [ -n "$pin" ] || return 1
     ap_config || return 1
     trap 'stop_radio; exit 0' TERM INT
-    start_ap "" || reset_ap ""
+    boot_profile
     missed=0
     while $bb sleep 1; do
         if [ -s /run/wifi.request ] && $bb mv /run/wifi.request "$wifi/request"; then
-            request
+            request user
             missed=0
         elif healthy && { [ "$mode" = ap ] || [ -s /run/wifi.lease ]; }; then
             missed=0

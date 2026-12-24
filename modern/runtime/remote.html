@@ -99,31 +99,34 @@ hr{border:0;border-bottom:1px solid var(--line);margin:22px 0}
   <section id="device" hidden>
     <form id="config" class="card">
       <h2>本体ボタン</h2>
-      <p>ボタンと LED の設定は本体を再起動するまで有効です。</p>
+      <p>ボタンと LED の設定は、動画用 USB メモリ（FAT 形式）の GPLAY.CFG に保存します。次回も同じメモリで起動してください。</p>
       <div id="assign"></div>
       <hr>
       <h2>前面 LED</h2>
       <label><select id="led" aria-label="前面 LED の動作">
         <option value="on">常時オン</option><option value="off">常時オフ</option><option value="auto">USB 読み取り時に点灯</option>
       </select></label>
-      <button class="primary wide">設定を適用</button>
+      <button class="primary wide">設定を保存</button>
+      <p id="deviceSave" role="status"></p>
     </form>
   </section>
   <section id="network" hidden>
     <div class="card">
-      <h2>現在の接続</h2><p id="info"></p><p id="warning" hidden></p>
+      <h2>現在の接続</h2><p id="info"></p><p id="networkSave" role="status"></p><p id="warning" hidden></p>
       <button class="wide" data-cmd="display">接続情報をテレビに表示</button>
     </div>
     <form id="wifi" method="post" class="card" autocomplete="off">
       <h2>ネットワークを変更</h2>
-      <p>本体を再起動すると、再び本体が Wi-Fi を作成します。</p>
+      <p>接続に成功すると、次回から同じ Wi-Fi に自動接続します。接続に失敗した場合や、起動時に本体ボタンを押し続けた場合は、保存内容を残して本体が Wi-Fi を作成します。</p>
       <label>接続方法<select id="mode"><option value="sta">既存の Wi-Fi に接続</option><option value="ap">本体が Wi-Fi を作成</option></select></label>
       <div id="client">
         <label>Wi-Fi 名（SSID）<input id="ssid" required maxlength="32" autocapitalize="off" spellcheck="false"></label>
         <label>セキュリティ<select id="security"><option value="wpa2">WPA2 パーソナル</option><option value="wep">WEP（旧規格）</option><option value="open">暗号化なし</option></select></label>
         <label id="pass">パスワード<input id="key" type="password" autocomplete="new-password" required maxlength="64"></label>
+        <p>Wi-Fi 名とパスワードは USB メモリ（FAT 形式）の GPLAY.NET に暗号化せずに保存されます。メモリを渡す相手にも読み取れるので、取り扱いにご注意ください。</p>
         <p>2.4 GHz の Wi-Fi に対応します。設定は HTTP で送信されます。信頼できるネットワークでのみ操作してください。</p>
       </div>
+      <p id="apSave" hidden>本体が Wi-Fi を作成する設定を保存すると、以前の接続先は上書きされます。</p>
       <p>切り替えると接続が切れます。スマートフォンも本体と同じ Wi-Fi に接続し、テレビに表示された IP アドレスをブラウザーで開いてください。</p>
       <button class="primary wide">Wi-Fi を切り替える</button>
     </form>
@@ -190,10 +193,20 @@ function render({player:p,wifi:w}) {
     $('led').value = p.led;
   }
   $('info').textContent = (w.mode==='sta'?'クライアント':w.mode==='ap'?'本体アクセスポイント':'接続準備中') + (w.ip?' ・ http://'+w.ip+'/':'');
+  const saved = {
+    saved:'USB メモリに設定を保存しました。',
+    loaded:'USB メモリから設定を読み込みました。',
+    pending:'USB メモリに保存しています。',
+    bypassed:'今回は保存済みの接続先を使わずに起動しました。',
+    unsaved:'USB メモリへの保存を確認できません。次回の起動時には以前の設定に戻ることがあります。'
+  };
+  $('deviceSave').textContent = saved[p.persistence] || '';
+  $('networkSave').textContent = w.error ? '' : saved[w.persistence] || '';
   $('warning').hidden = !w.error;
   const warnings = {
     'Connection failed':'Wi-Fi に接続できませんでした。Wi-Fi 名とパスワードを確認してください。',
     'Wi-Fi disconnected':'Wi-Fi との接続が切れたため、本体のアクセスポイントに戻りました。',
+    'USB save failed':saved.unsaved,
     'Invalid Wi-Fi settings':'Wi-Fi の設定内容を確認してください。'
   };
   $('warning').textContent = warnings[w.error] || w.error || '';
@@ -269,7 +282,7 @@ async function send(cmd,extra={}) {
       notify('切り替えを開始しました。テレビに表示される接続先を確認してください。');
       return;
     }
-    if (cmd.startsWith('config ')) { dirty = false; notify('設定を適用しました',true); }
+    if (cmd.startsWith('config ')) { dirty = false; notify('設定を送信しました',true); }
     if (cmd==='display') notify('テレビの表示を確認してください',true);
   } catch (error) {
     if (version===revision) failed(error);
@@ -286,6 +299,7 @@ $('config').onsubmit = e => {
 };
 function fields() {
   const ap = $('mode').value==='ap', open = $('security').value==='open';
+  $('apSave').hidden = !ap;
   $('client').hidden = $('ssid').disabled = $('security').disabled = ap;
   $('pass').hidden = $('key').disabled = ap || open;
   if (ap || open) $('key').value = '';
