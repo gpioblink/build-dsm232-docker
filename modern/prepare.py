@@ -67,6 +67,7 @@ if tracked_dts != previous_dts and (tree / board_dts).read_bytes() == previous_d
     (tree / board_dts).write_bytes(tracked_dts)
 runpy.run_path(str(root / 'modern/patches/ath6kl-upload.py'))['prepare'](tree, kv)
 runpy.run_path(str(root / 'modern/patches/ath6kl-scan.py'))['prepare'](tree, kv)
+runpy.run_path(str(root / 'modern/patches/ath6kl-ap.py'))['prepare'](tree, kv)
 runpy.run_path(str(root / 'modern/patches/dw-spi-mem.py'))['prepare'](tree, kv)
 
 bv = versions['busybox']

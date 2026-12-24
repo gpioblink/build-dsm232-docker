@@ -1,6 +1,7 @@
 #!/rescue/busybox sh
 exec </dev/null >/dev/null 2>&1
 umask 077
+/rescue/busybox ifconfig lo 127.0.0.1 up
 /usr/sbin/remote-http &
 (
     while [ ! -s /run/media.pin ]; do /rescue/busybox sleep 1; done
