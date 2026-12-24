@@ -304,7 +304,12 @@ if profile == 'media':
         assert 'CONFIG_' + option + '=y\n' in busybox_config, 'Missing USB media log applet: ' + option
     for option in ('GPIO_CDEV', 'USB_STORAGE', 'VFAT_FS', 'EXT4_FS', 'FB_CELESTIAL'):
         assert 'CONFIG_' + option + '=y\n' in config, 'Missing USB player option: ' + option
-    assert not any(x.split('/', 1)[0] in {'dlink', 'GCG', 'cavium'} for x in entries)
+    restricted = {x for x in entries if x.split('/', 1)[0] in {'dlink', 'GCG', 'cavium'}}
+    assert restricted == {'dlink', 'dlink/env', 'cavium', 'cavium/setup-wlan.sh', 'cavium/atheros',
+                          'cavium/atheros/olca32', 'cavium/atheros/olca32/image', 'cavium/atheros/olca32/image/iw'}
+    for name in ('remote-http', 'remote-wifi.sh', 'remote-wifi-dhcp.sh', 'hostapd', 'wpa_supplicant', 'wpa_passphrase'):
+        assert entries['usr/sbin/'+name][1] == (output / 'rootfs/usr/sbin' / name).read_bytes()
+    assert entries['usr/share/remote.html'][1] == (root / 'modern/runtime/remote.html').read_bytes()
     assert set(entries).isdisjoint({'etc/firstboot.sh', 'usr/sbin/run-gcluster', 'usr/sbin/start-gcluster'})
     for name, prepared in (('usr/sbin/play-usb-ts', 'play-usb-ts'), ('usr/lib/libcncdfb.so', 'libcncdfb.so')):
         assert entries[name][1] == (root / 'runtime/usb-ts' / prepared).read_bytes()

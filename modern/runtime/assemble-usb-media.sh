@@ -49,3 +49,17 @@ arm-linux-gnueabi-gcc -Os -march=armv6 -mfloat-abi=soft -static \
 install -m 0755 runtime/usb-ts/play-usb-ts "$rootfs/usr/sbin/play-usb-ts"
 install -m 0755 runtime/usb-ts/libcncdfb.so "$rootfs/usr/lib/libcncdfb.so"
 install -m 0755 modern/runtime/start-usb-media.sh "$rootfs/usr/sbin/start-usb-media"
+
+# Standalone nl80211 tools only, without the factory GUI or command daemon.
+bash modern/runtime/build-userspace.sh
+install -D -m 0755 modern/runtime/setup-wlan.sh "$rootfs/cavium/setup-wlan.sh"
+install -D -m 0755 "$sdk/cavium/atheros/olca32/image/iw" "$rootfs/cavium/atheros/olca32/image/iw"
+cp -L "$sdk/usr/lib/libnl.so.1" "$rootfs/usr/lib/"
+mkdir -p "$rootfs/dlink" "$rootfs/run"
+arm-linux-gnueabi-gcc -Os -march=armv6 -mfloat-abi=soft -static -Wall -Wextra -Werror \
+    modern/runtime/factory-env{,-cli}.c -o "$rootfs/dlink/env"
+arm-linux-gnueabi-gcc -Os -march=armv6 -mfloat-abi=soft -static -Wall -Wextra -Werror \
+    modern/runtime/remote-http.c -o "$rootfs/usr/sbin/remote-http"
+install -m 0755 kernel/userspace/wpa_supplicant-2.12/wpa_supplicant/wpa_passphrase "$rootfs/usr/sbin/"
+install -m 0755 modern/runtime/remote-wifi*.sh "$rootfs/usr/sbin/"
+install -D -m 0644 modern/runtime/remote.html "$rootfs/usr/share/remote.html"

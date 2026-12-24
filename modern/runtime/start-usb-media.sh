@@ -1,6 +1,11 @@
 #!/rescue/busybox sh
 exec </dev/null >/dev/null 2>&1
 umask 077
+/usr/sbin/remote-http &
+(
+    while [ ! -s /run/media.pin ]; do /rescue/busybox sleep 1; done
+    exec /usr/sbin/remote-wifi.sh
+) &
 log_dir=/tmp/usb-media-log
 # Keep the current 128 KiB log and two rotations in tmpfs.
 if /rescue/busybox mkdir -p "$log_dir" &&

@@ -41,6 +41,8 @@ EOF
     install -m 0755 "$directory/$client" "$rootfs/usr/sbin/$client"
 done
 
+if [ "${ROOTFS_PROFILE:-}" = media ]; then exit 0; fi
+
 # Rebuild from fresh SDK sources so changes never depend on a stale sentinel.
 destination="$output/userspace/wlanmgr"
 python3 /work/modern/runtime/prepare-wlanmgr.py "$destination"
