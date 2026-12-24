@@ -1,0 +1,10 @@
+{
+  "profile": "usb-media",
+  "repository": "gpioblink/build-dsm232-docker",
+  "schema": 1,
+  "source_base": "c25b4b200beecbc2092c1cc4a8ac21e59cd2e0e6",
+  "source_bundle_sha256": "48b63f0cb76701f7b2713cbb2207294f3be1c743f85acae93833f093e02ad1ba",
+  "source_commit": "fb9d27af4be5778dbf6befee3460b9d24ca4fd6c",
+  "source_ref": "refs/heads/feature/optional-remote-pin",
+  "source_tree": "24463d9e7551e2a73a50c629b42cdc5bf2338d93"
+}

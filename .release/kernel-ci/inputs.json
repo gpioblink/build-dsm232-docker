@@ -1,0 +1,31 @@
+{
+  "kernel": {
+    "version": "7.3",
+    "sha256": "87363c24f10e06321eb362765521094e94471f6bff8bce2d6b3e40f39f004953"
+  },
+  "busybox": {
+    "version": "1.37.0",
+    "sha256": "3311dff32e746499f4df0d5df04d7eb396382d7e108bb9250e7b519b837043a4",
+    "urls": [
+      "https://sources.buildroot.net/busybox/busybox-1.37.0.tar.bz2",
+      "https://sources.openwrt.org/busybox-1.37.0.tar.bz2",
+      "https://busybox.net/downloads/busybox-1.37.0.tar.bz2"
+    ]
+  },
+  "vendor": {
+    "archive_sha256": "825cca7d1b5c655fed16b16ad731c5fbbc2525a2311efce9aacf5cc1fd2d03a6",
+    "source_sha256": "88c362a7b96b92469cbf44e861e7f1bb2b3b0debd2b31b1ab78bdcdec5a8f38a",
+    "toolchain_sha256": "b9d7455694f7d4a79be0802a96039ce29114177a9e5e4149d8e71fad0db332be",
+    "m4_sha256": "8e4e1f963932136ed45dcd5afb0c6e237e96a6fcdcd2a2fa6755040859500d70"
+  },
+  "builder": {
+    "platform": "linux/amd64",
+    "ubuntu_noble": "ubuntu:24.04@sha256:b70dd3c4c01054b2d52f59986b17a9b070612a0a8eee1bc8a8dde885bd120e18",
+    "noble_apt_snapshot": "20261218T030300Z",
+    "ubuntu_trusty": "ubuntu:14.04@sha256:64483f3496c1373bfd55348e88694d1c4d0c9b660dee6bfef5e12f43b9933b30"
+  },
+  "test_wheels": {
+    "unicorn==2.1.4": "9d6e6dea140560de4ebd8446661f7ef84a357d428c14a3ef09dacd306ec8c239",
+    "pyelftools==0.32": "013df952a006db5e138b1edf6d8a68ecc50630adbd0d83a2d41e7f846163d738"
+  }
+}
