@@ -28,6 +28,9 @@ REPLACEMENTS = (
      '\treturn ath6kl_bmi_write_hi32(ar, hi_dset_list_head, address);'),
 )
 DSM232_AP = (
+    ('#include <linux/moduleparam.h>\n',
+     '#include <linux/moduleparam.h>\nstatic bool dsm232_ap_boot = true;\n'
+     'module_param(dsm232_ap_boot, bool, 0600);\n'),
     ('\tparam |= fw_submode << HI_OPTION_FW_SUBMODE_SHIFT;',
      '\t/* DSM-232 uses one AP/STA interface, never a concurrent P2P device. */\n'
      '\tif (ar->vif_max == 1 && !ar->p2p &&\n'
@@ -35,6 +38,11 @@ DSM232_AP = (
      '\t\tparam &= ~GENMASK(HI_OPTION_FW_SUBMODE_SHIFT + HI_OPTION_FW_SUBMODE_BITS - 1,\n'
      '\t\t\t\t  HI_OPTION_FW_SUBMODE_SHIFT);\n'
      '\t\tfw_submode = HI_OPTION_FW_SUBMODE_NONE;\n'
+     '\t\tif (dsm232_ap_boot) {\n'
+     '\t\t\tparam &= ~GENMASK(HI_OPTION_FW_MODE_SHIFT + HI_OPTION_FW_MODE_BITS - 1,\n'
+     '\t\t\t\t\t  HI_OPTION_FW_MODE_SHIFT);\n'
+     '\t\t\tparam |= HI_OPTION_FW_MODE_AP << HI_OPTION_FW_MODE_SHIFT;\n'
+     '\t\t}\n'
      '\t}\n'
      '\tparam |= fw_submode << HI_OPTION_FW_SUBMODE_SHIFT;'),
 )
