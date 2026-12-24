@@ -1,0 +1,30 @@
+--- a/modern/runtime/usb-media-player.c
++++ b/modern/runtime/usb-media-player.c
+@@ -8 +7,0 @@
+-#include <linux/fs.h>
+@@ -18,0 +18 @@
++#include <linux/fs.h>
+@@ -159 +159,5 @@
+-		char **paths = reallocarray(tracks->paths, capacity, sizeof(*paths));
++		if (capacity < tracks->capacity || capacity > SIZE_MAX / sizeof(*tracks->paths)) {
++			errno = ENOMEM;
++			return -1;
++		}
++		char **paths = realloc(tracks->paths, capacity * sizeof(*paths));
+--- a/modern/runtime/usb-media-store.h
++++ b/modern/runtime/usb-media-store.h
+@@ -3,0 +4,4 @@
++#ifndef MTD_BLOCK_MAJOR
++/* The SDK declares this in its internal linux/mtd/mtd.h only. */
++#define MTD_BLOCK_MAJOR 31
++#endif
+--- a/modern/tests/media/usb-player.c
++++ b/modern/tests/media/usb-player.c
+@@ -106,2 +106,5 @@
+-	FILE *mounts = fmemopen((void *)text, strlen(text), "r");
+-	assert(mounts);
++	/* The SDK libc rejects fmemopen with a zero length. */
++	FILE *mounts = tmpfile();
++	assert(mounts);
++	assert(fputs(text, mounts) >= 0);
++	rewind(mounts);

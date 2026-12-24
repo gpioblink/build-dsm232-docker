@@ -1,5 +1,6 @@
 # DSM-232 Full HD プレーヤー
 
+カーネルを SDK の生成時から変更せずに使う場合は [stock/README.md](stock/README.md) を参照してください。
 このブランチの純正 SDK カーネル版は [legacy/README.md](legacy/README.md) を参照してください。以下の 7.3 用手順はメディア用 rootfs の準備にも使用します。
 
 ## 操作
