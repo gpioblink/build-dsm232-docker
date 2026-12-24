@@ -40,3 +40,4 @@ python3 stock/verify.py "$OBJ"
 - SDK の GCC 4.4.1 と libc で BusyBox、env、プレーヤー、管理 HTTP サーバーを静的リンクします。これで旧カーネルの fstat64 を直接使えます。古いヘッダーと libc がサポートしない BusyBox の CAN 拡張、seedrng、nsenter、sync の追加フラグを外しました。
 - 設定読み出しとディレクトリ列挙は ARM1176 QEMU でテストします。テスト用の疑似デバイスはコンテナ内の一時ディレクトリに作ります。
 - 最終 RAM イメージは `$OBJ/uImage` です。`$OBJ/sdk-uImage` は比較用で、動画プレーヤーを含みません。
+- SDK の静的ツールは _FILE_OFFSET_BITS=64 でビルドします。ARM1176 QEMU で 2,684,702,939 バイトのスパースファイルを含む 13 本の列挙、lstat と fstat によるサイズ取得を検査します。デコーダでの再生可否はこの試験の対象外です。

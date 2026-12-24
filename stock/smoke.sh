@@ -24,3 +24,6 @@ done
 echo 'PASS: ARM1176 BusyBox directory traversal and factory environment descriptor reads'
 "${q[@]}" /obj/usb-player-arm-test "$r" 2>/tmp/player.trace
 grep -q 'fstat64(' /tmp/player.trace
+"${q[@]}" /obj/large-file-arm-test 2>/tmp/lfs.trace
+grep -q 'fstat64(' /tmp/lfs.trace
+grep -q 'lstat64(' /tmp/lfs.trace
