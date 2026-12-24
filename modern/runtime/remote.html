@@ -1,0 +1,310 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-2.0-only -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>G-cluster リモコン</title>
+<style>
+:root{color-scheme:dark;--lime:#c0f96a;--text:#f3f6f8;--dim:#b1b9c3;--line:#333942;--card:#1c2027}
+*{box-sizing:border-box}
+body{margin:auto;padding:20px 16px 48px;max-width:640px;color:var(--text);background:#101216;font:16px/1.6 system-ui,sans-serif}
+[hidden]{display:none!important}
+header,nav,.row,.controls,.between,.badge{display:flex;align-items:center;gap:10px}
+header,.between{justify-content:space-between}
+header{padding:0 4px 14px}
+strong{font-size:19px;letter-spacing:-.03em}
+small,p,.sub{color:var(--dim);font-size:14px}
+h1,h2,p{margin:0}
+h1{font-size:23px}
+h2{font-size:18px}
+p{margin-top:8px}
+nav{background:#080a0d;padding:4px;border-radius:16px;gap:2px}
+nav button{flex:1;background:transparent;color:var(--dim)}
+nav button[aria-pressed=true]{background:#292f39;color:white}
+button,input,select{border:none;border-radius:12px;font:inherit;min-height:46px;padding:8px 12px;color:inherit;background:#303741;min-width:0}
+button{font-weight:600;cursor:pointer;touch-action:manipulation}
+button:active{opacity:.7}
+button:disabled{opacity:.38;cursor:default}
+:focus-visible{outline:3px solid #a7dffc;outline-offset:2px}
+input,select{width:100%;background:#12151b;border:1px solid #424853}
+label{display:block;margin-top:16px}
+label input,label select{margin-top:5px}
+.primary{background:var(--lime);color:#17210d}
+.wide{width:100%;margin-top:20px}
+.link{background:none;color:var(--dim);padding:0 3px;font-size:14px}
+.card{padding:20px;background:var(--card);border:1px solid var(--line);border-radius:20px;margin-top:16px}
+#login{margin:8vh auto 0;max-width:410px;padding:26px}
+#pin{letter-spacing:.4em;font-size:24px;text-align:center;font-family:monospace}
+.badge{font-size:14px;font-weight:600;color:var(--lime);gap:7px}
+.badge:before{content:"";width:8px;height:8px;background:currentColor;border-radius:100%}
+#track{font-size:22px;margin:16px 0 24px;line-height:1.4;overflow-wrap:anywhere}
+.controls{justify-content:space-between;gap:4px}
+.controls button{width:18%;max-width:56px;aspect-ratio:1;min-height:44px;border-radius:50%;display:grid;place-items:center;padding:0}
+.controls button.primary{width:23%;max-width:74px}
+svg{width:23px;height:23px;fill:currentColor;display:block}
+.primary svg{width:30px;height:30px}
+#list{padding:0 16px}
+#list button{width:100%;display:flex;gap:16px;align-items:center;text-align:left;background:none;padding:16px 0;font-weight:500;border-radius:0}
+#list button+button{border-top:1px solid var(--line)}
+#list button:before{content:attr(data-no);font:14px monospace;color:var(--dim)}
+#list button[aria-current=true],#list button[aria-current=true]:before{color:var(--lime)}
+#list button span{overflow-wrap:anywhere;min-width:0}
+#assign label{display:grid;grid-template-columns:1fr 60%;align-items:center;gap:6px;margin-top:10px}
+#assign select{margin:0}
+hr{border:0;border-bottom:1px solid var(--line);margin:22px 0}
+#message,#warning{padding:14px 16px;border-radius:12px;background:#48322a;color:#ffe4cb;overflow-wrap:anywhere;margin-top:12px}
+#message{position:sticky;top:6px;z-index:1;font-size:15px}
+#message.ok{color:#d2ff95;background:#223415}
+#info{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+@media(max-width:360px){.card{padding:14px}body{padding:12px}nav button{padding:6px}#assign label{font-size:14px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="row"><svg viewBox="0 0 24 24" aria-hidden="true" style="color:var(--lime)"><path d="M1 4h5v16H1zm8-2 15 10L9 22z"/></svg><strong>G-cluster</strong><small>リモコン</small></div>
+  <button id="logout" class="link" hidden>切断</button>
+</header>
+<div id="message" role="status" hidden></div>
+<form id="login" class="card" method="post">
+  <h1>テレビと接続</h1>
+  <p>テレビ画面に表示されている6桁の PIN を入力してください。</p>
+  <p>表示が消えたら、本体ボタンの長押しで再表示できます（初期設定）。</p>
+  <label>PIN<input required type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" id="pin" autocomplete="off"></label>
+  <button class="primary wide">接続する</button>
+</form>
+<noscript>リモコンを使うには JavaScript を有効にしてください。</noscript>
+<main hidden id="app">
+  <nav aria-label="メニュー">
+    <button data-page="player" aria-pressed="true">再生</button>
+    <button data-page="device" aria-pressed="false">本体設定</button>
+    <button data-page="network" aria-pressed="false">Wi-Fi</button>
+  </nav>
+  <section id="player">
+    <div class="card">
+      <div class="between"><span class="badge" id="state"></span><small id="position"></small></div>
+      <h1 id="track"></h1>
+      <div class="controls">
+        <button data-cmd="restart" aria-label="最初から"><svg viewBox="0 0 24 24"><path d="M6 5a9 9 0 1 1-3 10h2.7A6.5 6.5 0 1 0 8 7l3 3H3V2z"/></svg></button>
+        <button data-cmd="prev" aria-label="前の動画"><svg viewBox="0 0 24 24"><path d="M5 5h3v14H5zm14 0L8 12l11 7z"/></svg></button>
+        <button data-cmd="toggle" class="primary" id="toggle" aria-label="再生"><svg viewBox="0 0 24 24"><path id="icon"/></svg></button>
+        <button data-cmd="next" aria-label="次の動画"><svg viewBox="0 0 24 24"><path d="M19 5h-3v14h3zM5 5l11 7-11 7z"/></svg></button>
+        <button data-cmd="stop" aria-label="停止"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></button>
+      </div>
+    </div>
+    <div class="between" style="margin:24px 4px 0"><h2>USB の動画</h2><small id="count"></small></div>
+    <div class="card" id="list"></div>
+  </section>
+  <section id="device" hidden>
+    <form id="config" class="card">
+      <h2>本体ボタン</h2>
+      <p>ボタンと LED の設定は本体を再起動するまで有効です。</p>
+      <div id="assign"></div>
+      <hr>
+      <h2>前面 LED</h2>
+      <label><select id="led" aria-label="前面 LED の動作">
+        <option value="on">常時オン</option><option value="off">常時オフ</option><option value="auto">USB 読み取り時に点灯</option>
+      </select></label>
+      <button class="primary wide">設定を適用</button>
+    </form>
+  </section>
+  <section id="network" hidden>
+    <div class="card">
+      <h2>現在の接続</h2><p id="info"></p><p id="warning" hidden></p>
+      <button class="wide" data-cmd="display">接続情報をテレビに表示</button>
+    </div>
+    <form id="wifi" method="post" class="card" autocomplete="off">
+      <h2>ネットワークを変更</h2>
+      <p>本体を再起動すると、再び本体が Wi-Fi を作成します。</p>
+      <label>接続方法<select id="mode"><option value="sta">既存の Wi-Fi に接続</option><option value="ap">本体が Wi-Fi を作成</option></select></label>
+      <div id="client">
+        <label>Wi-Fi 名（SSID）<input id="ssid" required maxlength="32" autocapitalize="off" spellcheck="false"></label>
+        <label>セキュリティ<select id="security"><option value="wpa2">WPA2 パーソナル</option><option value="wep">WEP（旧規格）</option><option value="open">暗号化なし</option></select></label>
+        <label id="pass">パスワード<input id="key" type="password" autocomplete="new-password" required maxlength="64"></label>
+        <p>2.4 GHz の Wi-Fi に対応します。設定は HTTP で送信されます。信頼できるネットワークでのみ操作してください。</p>
+      </div>
+      <p>切り替えると接続が切れます。スマートフォンも本体と同じ Wi-Fi に接続し、テレビに表示された IP アドレスをブラウザーで開いてください。</p>
+      <button class="primary wide">Wi-Fi を切り替える</button>
+    </form>
+  </section>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const actions = {next:'次の動画',prev:'前の動画',toggle:'再生／一時停止',play:'再生',pause:'一時停止',stop:'停止',restart:'最初から',display:'接続情報を表示'};
+const gestures = ['1回押し','長押し','2回押し','3回押し'].map(name => {
+  const label = document.createElement('label'), select = document.createElement('select');
+  for (const key of Object.keys(actions)) select.add(new Option(actions[key],key));
+  label.append(name,select);
+  $('assign').append(label);
+  return select;
+});
+const buttons = document.querySelectorAll('[data-cmd]');
+const pages = document.querySelectorAll('[data-page]');
+function show(id) {
+  for (const tab of pages) {
+    const chosen = id === tab.dataset.page;
+    tab.setAttribute('aria-pressed',String(chosen));
+    $(tab.dataset.page).hidden = !chosen;
+  }
+}
+for (const tab of pages) tab.onclick = () => { if (!offline) notify(''); show(tab.dataset.page); };
+let pin = '', revision = 0, busy = false, poll, toast, dirty = false, playlist = [], current = -1;
+function notify(text,ok=false) {
+  clearTimeout(toast);
+  $('message').hidden = !text;
+  $('message').textContent = text;
+  $('message').classList.toggle('ok',ok);
+  if (ok) toast = setTimeout(() => notify(''),3200);
+}
+function render({player:p,wifi:w}) {
+  const tracks = p.tracks || [], active = p.state === 'playing';
+  $('state').textContent = ({playing:'再生中',paused:'一時停止中',stopped:'停止中',error:'再生エラー'})[p.state] || '待機中';
+  $('position').textContent = tracks[p.index] ? (p.index+1)+' / '+tracks.length : '';
+  $('track').textContent = tracks[p.index] || (tracks.length ? '動画を選択してください' : '動画がありません');
+  $('toggle').setAttribute('aria-label',active?'一時停止':'再生');
+  $('icon').setAttribute('d',active?'M5 4h5v16H5zm9 0h5v16h-5z':'M6 3l14 9-14 9z');
+  for (const b of buttons) b.disabled = !tracks.length && b.dataset.cmd !== 'display';
+  $('count').textContent = tracks.length+' 本';
+  if (!tracks.length) $('list').hidden = true;
+  else if (tracks.length !== playlist.length || tracks.some((t,i)=>t!==playlist[i])) {
+    $('list').hidden = false;
+    $('list').textContent = '';
+    tracks.forEach((name,i)=>{
+      const b = document.createElement('button'), label = document.createElement('span');
+      label.textContent = name;
+      b.append(label);
+      b.dataset.no = String(i+1).padStart(2,'0');
+      b.onclick = () => send('select '+i);
+      $('list').append(b);
+    });
+  }
+  playlist = tracks;
+  const rows = $('list').children;
+  if (rows[current]) rows[current].removeAttribute('aria-current');
+  current = p.index;
+  if (rows[current]) rows[current].setAttribute('aria-current','true');
+  if (!dirty && p.actions && p.actions.length === 4) {
+    gestures.forEach((el,i) => el.value = p.actions[i]);
+    $('led').value = p.led;
+  }
+  $('info').textContent = (w.mode==='sta'?'クライアント':w.mode==='ap'?'本体アクセスポイント':'接続準備中') + (w.ip?' ・ http://'+w.ip+'/':'');
+  $('warning').hidden = !w.error;
+  const warnings = {
+    'Connection failed':'Wi-Fi に接続できませんでした。Wi-Fi 名とパスワードを確認してください。',
+    'Wi-Fi disconnected':'Wi-Fi との接続が切れたため、本体のアクセスポイントに戻りました。',
+    'Invalid Wi-Fi settings':'Wi-Fi の設定内容を確認してください。'
+  };
+  $('warning').textContent = warnings[w.error] || w.error || '';
+}
+function logout() {
+  revision++;
+  clearTimeout(poll);
+  pin = '';
+  dirty = false;
+  $('app').hidden = $('logout').hidden = true;
+  $('login').hidden = false;
+  $('wifi').reset();
+  $('list').textContent = $('track').textContent = $('info').textContent = '';
+  playlist = [];
+  fields();
+  show('player');
+  notify('');
+}
+$('logout').onclick = logout;
+async function request(url,body) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(()=>ctrl.abort(),7000);
+  try {
+    const res = await fetch(url,{method:body?'POST':'GET',body,headers:body?{}:{'X-Media-Pin':pin},cache:'no-store',signal:ctrl.signal});
+    if (!res.ok) throw res.status;
+    return body ? null : await res.json();
+  } finally { clearTimeout(timer); }
+}
+function failed(error) {
+  if (error===403 || error===429) logout();
+  notify(({403:'PIN が違います。テレビの表示を確認してください。',429:'しばらく待ってから再度お試しください。',400:'入力内容を確認してください。',409:'Wi-Fi を切り替えています。しばらくお待ちください。',503:'本体の準備中です。しばらくお待ちください。'})[error] || '本体と通信できません。同じ Wi-Fi に接続しているか確認してください。');
+}
+let offline = false;
+async function refresh() {
+  if (!pin) return;
+  const version = ++revision;
+  clearTimeout(poll);
+  try {
+    const status = await request('/status');
+    if (version !== revision) return;
+    render(status);
+    $('login').hidden = true;
+    $('app').hidden = $('logout').hidden = false;
+    if (offline) notify('');
+    offline = false;
+  } catch (error) {
+    if (version !== revision) return;
+    if ($('login').hidden === false) pin = '';
+    offline = true;
+    failed(error);
+  } finally {
+    if (version === revision && pin) poll = setTimeout(refresh,3000);
+  }
+}
+$('login').onsubmit = e => {
+  e.preventDefault();
+  pin = $('pin').value;
+  $('pin').value = '';
+  notify('');
+  refresh();
+};
+async function send(cmd,extra={}) {
+  if (busy || !pin) return;
+  busy = true;
+  notify('');
+  clearTimeout(poll);
+  const version = ++revision;
+  try {
+    await request('/control',new URLSearchParams({pin,cmd,...extra}));
+    if (version !== revision) return;
+    if (cmd==='wifi') {
+      logout();
+      notify('切り替えを開始しました。テレビに表示される接続先を確認してください。');
+      return;
+    }
+    if (cmd.startsWith('config ')) { dirty = false; notify('設定を適用しました',true); }
+    if (cmd==='display') notify('テレビの表示を確認してください',true);
+  } catch (error) {
+    if (version===revision) failed(error);
+  } finally {
+    busy = false;
+    if (version===revision && pin) poll = setTimeout(refresh,350);
+  }
+}
+for (const b of buttons) b.onclick = () => send(b.dataset.cmd);
+$('config').onchange = () => dirty = true;
+$('config').onsubmit = e => {
+  e.preventDefault();
+  send(['config',...gestures.map(el=>el.value),$('led').value].join(' '));
+};
+function fields() {
+  const ap = $('mode').value==='ap', open = $('security').value==='open';
+  $('client').hidden = $('ssid').disabled = $('security').disabled = ap;
+  $('pass').hidden = $('key').disabled = ap || open;
+  if (ap || open) $('key').value = '';
+}
+$('security').onchange = $('mode').onchange = fields;
+$('wifi').onsubmit = e => {
+  e.preventDefault();
+  const mode = $('mode').value, ssid = $('ssid').value, security = $('security').value, key = $('key').value;
+  if (mode==='sta') {
+    const bytes = s => new TextEncoder().encode(s).length;
+    if (bytes(ssid)>32) return notify('Wi-Fi 名は 32 バイト以内で入力してください。');
+    if (security==='wpa2' && !(/^[ -~]{8,63}$/.test(key) || /^[a-f0-9]{64}$/i.test(key)))
+      return notify('WPA2 のパスワードは 半角英数記号 8～63 文字、または16進数64桁です。');
+    if (security==='wep' && !/^([ -~]{5}|[ -~]{13}|[a-f0-9]{10}|[a-f0-9]{26})$/i.test(key))
+      return notify('WEP キーは半角英数記号 5・13 文字、または16進数 10・26 桁です。');
+  }
+  send('wifi',mode==='ap'?{mode}:{mode,ssid,key,security});
+};
+fields();
+</script>
+</body>
+</html>
