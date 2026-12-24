@@ -681,6 +681,8 @@ static void supervise(int fifo, pid_t *logger)
 			ssize_t n = read(heartbeat_fd, activity, sizeof(activity));
 			if (n > 0) {
 				last_heartbeat = now;
+				if (memchr(activity, 'H', n))
+					c.display = true;
 				if (memchr(activity, 'R', n))
 					ready = true;
 			}

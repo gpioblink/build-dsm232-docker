@@ -83,6 +83,8 @@ static void sink_changed(CSTVOUT_HDMI_HPD_NOTIFYEVENT *event)
     hpd_event = *event;
     sink_pcm48 = capability;
     pthread_mutex_unlock(&hpd_lock);
+    if (*event == CSTVOUT_HDMI_PLUG_IN && heartbeat_fd >= 0)
+        write(heartbeat_fd, "H", 1);
     printf("sink_hpd_event=%u pcm48_stereo=%s\n", (unsigned int)*event,
            capability == PCM48_STEREO ? "yes" : capability == PCM48_ABSENT ? "no" : "unknown");
 }
@@ -104,8 +106,10 @@ static int wait_for_sink(void)
             printf("sink_hpd=plugged edid_bytes=%u wait=%us\n", edid_len, elapsed);
             return 0;
         }
-        if (elapsed == 25)
-            fprintf(stderr, "USB player is waiting for an HDMI display\n");
+        if (elapsed >= 4) {
+            fprintf(stderr, "No HDMI display yet, starting local playback with hotplug active\n");
+            return 0;
+        }
         ++elapsed;
         if (wait_ms(1000))
             break;
