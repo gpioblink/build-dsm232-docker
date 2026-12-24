@@ -1,0 +1,37 @@
+name: Withdraw five DSM prereleases and preserve workflow artifacts
+on:
+  push:
+    branches: [maintenance/withdraw-dsm-previews-20261224]
+    paths: [.github/workflows/withdraw-previews.yml]
+permissions:
+  contents: write
+jobs:
+  withdraw:
+    if: github.repository == 'gpioblink/build-dsm232-docker'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Match existing IDs and tags before removing release records
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/releases"
+          cat > targets <<'END'
+          495698650 dsm260-sdk-f41b5304964f-a17741569252
+          495685110 dsm260-lean-a3a0bf25708a-a17741286520
+          495711325 dsm232-7.3-usb-media-5f0c5b87f309-a17742411657
+          495707934 dsm232-2.6.32.45-SDK-0.2-usb-media-stock-321cf22a5db8-a17742103035
+          495711711 dsm232-2.6.32.45-SDK-0.2-usb-media-a28bae42b0fe-a17741883972
+          END
+          gh api "$api?per_page=100" > before.json
+          while read -r id tag; do
+            if jq -e --argjson id "$id" 'any(.[]; .id==$id)' before.json >/dev/null; then
+              gh api "$api/$id" | jq -e --arg tag "$tag" --argjson id "$id" '.id==$id and .tag_name==$tag and .prerelease and (.draft|not)'
+              gh api --method DELETE "$api/$id"
+              echo "Removed $id $tag"
+            fi
+          done < targets
+          gh api "$api?per_page=100" > after.json
+          while read -r id tag; do
+            jq -e --argjson id "$id" 'all(.[]; .id!=$id)' after.json
+          done < targets
