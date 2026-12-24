@@ -105,6 +105,15 @@ printf '  #psk="%s"\\n\\tpsk=%064d\\n' "$secret" 0
         self.launch(b'sta\n747374\n616263640a\nwep\n')
         self.wait(mode='ap', error='Invalid Wi-Fi settings')
 
+    def test_ar6003_beacon_startup(self):
+        self.launch(AP)
+        self.wait(mode='ap')
+        lines = (self.root / 'media-wifi/ap.conf').read_text().splitlines()
+        for key, value in [('broadcast_deauth', '0'), ('wpa', '2'),
+                           ('rsn_pairwise', 'CCMP'), ('channel', '6')]:
+            self.assertEqual([line for line in lines if line.startswith(key + '=')],
+                             [key + '=' + value])
+
     def test_force_ap(self):
         self.write('force-ap')
         self.launch(STA)

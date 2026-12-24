@@ -46,6 +46,8 @@ healthy()
 }
 ap_config()
 {
+    # AR6003 can report AP started but stop beaconing if a broadcast
+    # deauth (WMI_AP_SET_MLME) races the AP profile commit.
     cat > "$wifi/ap.conf" <<CONFIG
 interface=wlan0
 driver=nl80211
@@ -53,7 +55,8 @@ ctrl_interface=$wifi/hostapd
 country_code=$country
 ssid=$ap_name
 hw_mode=g
-channel=5
+channel=6
+broadcast_deauth=0
 wmm_enabled=1
 ieee80211n=1
 auth_algs=1
