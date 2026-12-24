@@ -93,6 +93,71 @@ static void assert_click_policy(void)
 	assert(selected.index == 0);
 }
 
+static void attr_fixture(int dir, const char *name, const char *value)
+{
+	int fd = openat(dir, name, O_WRONLY | O_TRUNC | O_CREAT, 0600);
+	assert(fd >= 0);
+	assert(write(fd, value, strlen(value)) == (ssize_t)strlen(value));
+	assert(!close(fd));
+}
+
+static bool mount_fixture(const char *text, unsigned number)
+{
+	FILE *mounts = fmemopen((void *)text, strlen(text), "r");
+	assert(mounts);
+	bool unused = nand_unused(mounts, number);
+	assert(!fclose(mounts));
+	return unused;
+}
+
+static void assert_nand_guards(void)
+{
+	char path[] = "/tmp/dsm232-mtd-test.XXXXXX";
+	assert(mkdtemp(path));
+	int root = open(path, O_DIRECTORY | O_RDONLY);
+	assert(root >= 0);
+	assert(filesystem_mtd(path) == -1);
+	assert(!mkdirat(root, "mtd17", 0700));
+	int part = openat(root, "mtd17", O_DIRECTORY | O_RDONLY);
+	assert(part >= 0);
+	attr_fixture(part, "name", "filesystem\n");
+	assert(filesystem_mtd(path) == -1);
+	attr_fixture(part, "offset", "71303168\n");
+	attr_fixture(part, "type", "nand\n");
+	attr_fixture(part, "size", "59244544\n");
+	attr_fixture(part, "erasesize", "131072\n");
+	assert(!symlinkat("mtd17", root, "mtd17ro"));
+	assert(filesystem_mtd(path) == 17);
+	assert(!symlinkat("mtd17", root, "mtd14"));
+	assert(filesystem_mtd(path) == -1);
+	assert(!unlinkat(root, "mtd14", 0));
+	assert(!unlinkat(root, "mtd17ro", 0));
+	const char *names[] = {"offset", "size", "erasesize", "name", "type"};
+	const char *values[] = {"71303168\n", "59244544\n", "131072\n", "filesystem\n", "nand\n"};
+	for (unsigned i = 0; i < 5; i++) {
+		attr_fixture(part, names[i], "1\n");
+		assert(filesystem_mtd(path) == -1);
+		attr_fixture(part, names[i], values[i]);
+		assert(filesystem_mtd(path) == 17);
+	}
+	for (unsigned i = 0; i < 5; i++)
+		assert(!unlinkat(part, names[i], 0));
+	assert(!close(part));
+	assert(!unlinkat(root, "mtd17", AT_REMOVEDIR));
+	assert(!close(root));
+	assert(!rmdir(path));
+
+	const char *used = "11 1 0:12 / /run rw - tmpfs tmpfs rw\n"
+			   "13 11 31:17 / /run/other ro - jffs2 mtd:filesystem ro\n";
+	assert(!mount_fixture(used, 17));
+	assert(mount_fixture(used, 14));
+	assert(!mount_fixture("12 11 0:5 / " NAND_MOUNT " rw - tmpfs tmpfs rw\n", 17));
+	assert(!mount_fixture("not mountinfo\n", 17));
+	assert(!mount_fixture("", 17));
+	assert(!wifi_record(""));
+	assert(!wifi_record("sta\n\n\n\n"));
+}
+
 static void assert_store(void)
 {
 	char work[] = "/tmp/dsm232-store-test.XXXXXX";
@@ -114,8 +179,8 @@ static void assert_store(void)
 	assert(!wifi_record("sta\n123\n\nopen\n"));
 	assert(!wifi_record("sta\n\n\nopen\n"));
 	assert(!wifi_record("sta\n74657374\n\nopen"));
-	assert(!persist(NULL, WIFI_SETTINGS, WIFI_MAGIC, wifi));
-	assert(!persist(&(struct volume){0}, WIFI_SETTINGS, WIFI_MAGIC, wifi));
+	assert(!persist_buttons(NULL, buttons));
+	assert(!persist_buttons(&(struct volume){0}, buttons));
 
 	assert(mkdtemp(work));
 	int dir = open(work, O_RDONLY | O_CLOEXEC | O_DIRECTORY);
@@ -322,6 +387,7 @@ int main(int argc, char **argv)
 	assert_click_policy();
 	assert_remote_policy();
 	assert_store();
+	assert_nand_guards();
 	assert_playback_policy();
 	assert_hdmi_capabilities();
 	puts("PASS: USB discovery, GPIO9, track policy, EOF, EDID and source DAR");

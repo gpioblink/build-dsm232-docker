@@ -281,7 +281,7 @@ static bool mount_tracks(struct volume *volume, struct tracks *tracks)
 		free(entries[i]);
 	}
 	free(entries);
-	/* A settings-only drive can still bootstrap a wireless remote. */
+	/* Allow button configuration on FAT media without video files. */
 	if (!found && fallback.fat && same_volume(&fallback) && readonly_mount(&fallback)) {
 		*volume = fallback;
 		found = true;
@@ -657,8 +657,9 @@ static void supervise(int fifo, pid_t *logger)
 			printf("PBC held during startup, requesting temporary AP\n");
 		}
 	}
-	bool mounted = false, boot = true;
-	uint64_t boot_timeout = now_ms() + 6000, wifi_check = 0;
+	boot_wifi();
+	bool mounted = false;
+	uint64_t wifi_check = 0;
 	while (!stopping || child > 0) {
 		reap_logger(logger);
 		uint64_t now = now_ms();
@@ -668,7 +669,7 @@ static void supervise(int fifo, pid_t *logger)
 			if (!mounted) {
 				if (mount_tracks(&volume, &tracks)) {
 					mounted = true;
-					restore_settings(&c, &volume, boot);
+					restore_settings(&c, &volume);
 					printf("Found %zu track(s) on %s\n", tracks.count, volume.path);
 					replace = dirty = true;
 				}
@@ -676,13 +677,9 @@ static void supervise(int fifo, pid_t *logger)
 				removed = replace = true;
 			}
 		}
-		if (boot && (mounted || now >= boot_timeout)) {
-			if (mark("/run/boot-ready"))
-				boot = false;
-		}
 		const struct volume *active = mounted && !removed ? &volume : NULL;
 		if (now >= wifi_check) {
-			save_wifi(active);
+			save_wifi();
 			wifi_check = now + 100;
 		}
 		if (button.fd < 0 && now >= button_check) {
