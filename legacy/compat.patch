@@ -1,0 +1,86 @@
+--- a/modern/runtime/usb-media-player.c
++++ b/modern/runtime/usb-media-player.c
+@@ -1,4 +1,5 @@
+ /* Own the removable volume, one playback process and the active-low PBC button. */
+ #define _GNU_SOURCE
++#include <sys/syscall.h>
+ #include <dirent.h>
+ #include <errno.h>
+@@ -646,5 +647,5 @@
+ 	boot_wifi();
+ 	bool mounted = false;
+-	uint64_t wifi_check = 0;
++	uint64_t wifi_check = 0, switch_at = 0, started_at = 0;
+ 	while (!stopping || child > 0) {
+ 		reap_logger(logger);
+@@ -678,5 +679,6 @@
+ 		if (pressed) {
+ 			printf("PBC gesture %d\n", pressed);
+-			replace |= command(&c, tracks.count, c.actions[pressed - 1]);
++			if (command(&c, tracks.count, c.actions[pressed - 1]))
++				switch_at = now + 850;
+ 			dirty = true;
+ 		}
+@@ -688,5 +690,6 @@
+ 					save_buttons(&c, active);
+ 			} else {
+-				replace |= command(&c, tracks.count, line);
++				if (command(&c, tracks.count, line))
++					switch_at = now + 850;
+ 			}
+ 			dirty = true;
+@@ -706,5 +709,14 @@
+ 		}
+ 		update_led(&led, c.led, active, now);
+-		if (replace)
++		/* Coalesce rapid track changes. Avoid tearing down the SDK
++		 * worker while it is still bringing up the video hardware. */
++		if (removed || stopping)
++			switch_at = 0;
++		if (switch_at && now >= switch_at &&
++		    (child <= 0 || ready || now - started_at >= 5000)) {
++			replace = true;
++			switch_at = 0;
++		}
++		if (replace && child > 0)
+ 			retry_at = now;
+ 		if (child > 0) {
+@@ -722,5 +734,5 @@
+ 			if (reaped == child || (reaped < 0 && errno != EINTR)) {
+ 				close(heartbeat_fd);
+-				if (!stopping_at && !replace && !idle && (reaped != child ||
++				if (!stopping_at && !switch_at && !replace && !idle && (reaped != child ||
+ 				    !WIFEXITED(status) || WEXITSTATUS(status) != 0)) {
+ 					fprintf(stderr, "Playback failed on track %zu\n", c.sel.index + 1);
+@@ -756,8 +768,9 @@
+ 			c.persistence = "untested";
+ 			dirty = true;
+-		} else if (!stopping && now >= retry_at) {
++		} else if (!stopping && !switch_at && now >= retry_at) {
+ 			idle = !tracks.count || c.stopped || c.sel.failed;
+ 			if (!idle)
+ 				printf("Playing track %zu/%zu\n", c.sel.index + 1, tracks.count);
++			started_at = now;
+ 			child = start_track(idle ? "--idle" : tracks.paths[c.sel.index], &heartbeat_fd);
+ 			last_heartbeat = now;
+@@ -787,5 +800,5 @@
+ 
+ 	if (sigaction(SIGINT, &action, NULL) || sigaction(SIGTERM, &action, NULL) ||
+-	    setrlimit(RLIMIT_CORE, &no_core)) {
++	    syscall(SYS_setrlimit, RLIMIT_CORE, &no_core)) {
+ 		perror("initialize USB media player");
+ 		return 1;
+--- a/modern/runtime/remote-wifi.sh
++++ b/modern/runtime/remote-wifi.sh
+@@ -55,9 +55,10 @@
+ hw_mode=g
+ channel=6
+-wmm_enabled=1
++wmm_enabled=0
+ auth_algs=1
+ max_num_sta=5
+ wpa=2
+ wpa_key_mgmt=WPA-PSK
++wpa_pairwise=CCMP
+ rsn_pairwise=CCMP
+ wpa_passphrase=$ap_key

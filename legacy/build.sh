@@ -14,6 +14,7 @@ mkdir -p "$OBJ/modern/tests/media"
 cp -a modern/runtime "$OBJ/modern/"
 cp modern/tests/media/usb-player.c "$OBJ/modern/tests/media/"
 patch --batch --fuzz=0 -d "$OBJ" -p1 <legacy/media-legacy.patch
+patch --batch --fuzz=0 -d "$OBJ" -p1 <legacy/compat.patch
 mounts=(-v "$OBJ:/obj" -v "$PWD:/src:ro")
 docker run --rm --network none "${mounts[@]}" "$sdk" bash /src/legacy/kernel.sh
 r="$OBJ/rootfs"
