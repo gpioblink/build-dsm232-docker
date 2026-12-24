@@ -1,0 +1,30 @@
+name: DSM-232 promote hardware-tested kernel
+on:
+  push:
+    branches:
+      - 'release/dsm232-kernel-promote-*'
+    paths:
+      - '.release/kernel-ci/publication.json'
+      - '.github/workflows/dsm232-kernel-promote.yml'
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: dsm232-kernel-promotion
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'gpioblink/build-dsm232-docker'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out the explicit hardware audit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the tested Actions artifact and publish its exact bytes
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .release/kernel-ci/promote.sh "$GITHUB_WORKSPACE" "$RUNNER_TEMP/dsm232-promotion"
