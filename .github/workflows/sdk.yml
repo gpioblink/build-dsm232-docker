@@ -1,0 +1,46 @@
+name: Publish verified DSM-260 RAM experiment
+on:
+  push:
+    branches: [release/dsm260-sdk-f41b530-20261224]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check the build and publish the tested artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          src=f41b5304964f14b8df05942d4555c82966df380c
+          tag=dsm260-sdk-f41b5304964f-a17741569252
+          api="repos/$GH_REPO"
+          test "$(gh api "$api/actions/runs/51521724726" --jq '.head_sha + "/" + .conclusion')" = "$src/success"
+          test "$(gh api "$api/actions/artifacts/17741569252" --jq .workflow_run.id)" = 51521724726
+          gh api "$api/actions/artifacts/17741569252/zip" > DSM260-build.zip
+          echo "ecab935e487ba88c26dca063bfb6d2ad1019adfb10e94ddfb068b83bae0efbbf  DSM260-build.zip" | sha256sum -c -
+          unzip -q DSM260-build.zip
+          sha256sum -c SHA256SUMS
+          test "$(cat source-commit.txt)" = "$src"
+          echo "f9edb1292e88d6a0eb53c70bfa78f38b37d8403ee92f0f7e594c4a32ae61c730  DSM260.UIM" | sha256sum -c -
+          (cd wfd-test && gcc -std=gnu99 -Wall -Wextra -Werror -Os relay.c -o relay-host && python3 test.py && rm relay-host)
+          zip -qr WFD-test-source.zip wfd-test
+          cat > notes.md <<'END'
+          **DSM-232 で RAM 起動のみ。必ず添付の RAM.md を確認し、rdinit=/bin/sh init=/bin/sh を指定してください。通常起動には他機種向けの NAND 更新処理が含まれます。**
+
+          DSM-260 GPL SDK を変更せずビルドしました。PC 向けファイルを含みます。UART シェルで起動する実験用イメージです。
+
+          DSM-232 で通常の WPA2 AP と別添のテスト用中継プログラムを使用。simpleGUI を先に起動し、出力解像度の手動変更をせずに PC から保護なしの Wi-Fi Display 映像を 720p30 → 1080p30 → 720p30 と送信しました。受信プロセスを各回起動し直し、全 3 回で RTSP PLAY、RTP、HDMI 動画を確認。計 12 回の計測で MemFree は最小 46,044 KiB。OOM は再現していません。映像は左上に寄り、黒い余白があります。長時間の安定性、Wi-Fi Direct 自動検出、スマートフォンとの相互接続は未確認です。WFD-test-source.zip は検証用で、本体イメージには含まれません。
+
+          [ビルドと証跡](https://github.com/gpioblink/build-dsm232-docker/actions/runs/51521724726)
+          END
+          gh release create "$tag" --target "$src" --prerelease --title "DSM-260 original SDK RAM experiment for DSM-232 (f41b530)" --notes-file notes.md DSM260.UIM RAM.md DSM260-build.zip SHA256SUMS WFD-test-source.zip
+          test "$(gh api "$api/git/ref/tags/$tag" --jq .object.sha)" = "$src"
+
