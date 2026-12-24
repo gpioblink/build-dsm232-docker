@@ -1,0 +1,264 @@
+diff --git a/modern/runtime/remote-http.c b/modern/runtime/remote-http.c
+index 3024f84..8505dd3 100644
+--- a/modern/runtime/remote-http.c
++++ b/modern/runtime/remote-http.c
+@@ -11 +11 @@
+-#include <sys/random.h>
++
+@@ -184 +184,3 @@ int main(void)
+-    if(getrandom(&seed,sizeof seed,0)!=sizeof seed)return 1;
++    int random_fd=open("/dev/urandom",O_RDONLY|O_CLOEXEC);
++    if(random_fd<0 || read(random_fd,&seed,sizeof seed)!=sizeof seed)return 1;
++    close(random_fd);
+diff --git a/modern/runtime/remote-wifi.sh b/modern/runtime/remote-wifi.sh
+index 68e445a..7633522 100755
+--- a/modern/runtime/remote-wifi.sh
++++ b/modern/runtime/remote-wifi.sh
+@@ -2,3 +2 @@
+-# Single-interface, local remote control for the DSM-232 player.
+-# The SDK also has /dlink binaries with the same names. Use the new nl80211
+-# userspace and rescue BusyBox explicitly, including in the DHCP hook.
++# OLCA31 reserves wlan1 for the AP and wlan0 for station mode.
+@@ -10 +7,0 @@ bb=/rescue/busybox
+-iw=/cavium/atheros/olca32/image/iw
+@@ -40 +37 @@ stop_radio()
+-    "$iw" dev wlan0 set type managed
++    $bb ifconfig wlan1 0.0.0.0 down
+@@ -44,0 +42,4 @@ healthy()
++    if [ "$mode" = ap ]; then
++        [ -S "$wifi/hostapd/wlan1" ] && $bb ifconfig wlan1 | $bb grep -q 'UP'
++        return
++    fi
+@@ -50,2 +51,2 @@ ap_config()
+-interface=wlan0
+-driver=nl80211
++interface=wlan1
++driver=ar6000
+@@ -53 +53,0 @@ ctrl_interface=$wifi/hostapd
+-country_code=$country
+@@ -56 +56 @@ hw_mode=g
+-channel=5
++channel=6
+@@ -58 +57,0 @@ wmm_enabled=1
+-ieee80211n=1
+@@ -67 +66 @@ CONFIG
+-interface wlan0
++interface wlan1
+@@ -85 +84 @@ start_ap()
+-    /usr/sbin/hostapd "$wifi/ap.conf" >/dev/null 2>&1 &
++    /usr/sbin/hostapd "$wifi/ap.conf" >/tmp/legacy-hostapd.log 2>&1 &
+@@ -93 +92 @@ start_ap()
+-    $bb ifconfig wlan0 "$ap_ip" netmask 255.255.255.0 up || return 1
++    $bb ifconfig wlan1 "$ap_ip" netmask 255.255.255.0 up || return 1
+@@ -158 +157 @@ start_sta()
+-    /usr/sbin/wpa_supplicant -i wlan0 -D nl80211 -c "$wifi/sta.conf" >/dev/null 2>&1 &
++    /usr/sbin/wpa_supplicant -i wlan0 -D ar6003 -c "$wifi/sta.conf" >/dev/null 2>&1 &
+@@ -263 +262 @@ boot_profile()
+-    if [ -f /run/force-ap ]; then
++    if [ -f /run/force-ap ] || [ -f /run/legacy-force-ap ]; then
+@@ -280 +279 @@ main()
+-    ap_key=$($bb hexdump -n8 -e '8/1 "%02x"' /dev/random)
++    ap_key=$($bb hexdump -n8 -e '8/1 "%02x"' /dev/urandom)
+diff --git a/modern/runtime/start-usb-media.sh b/modern/runtime/start-usb-media.sh
+index 1d89bf6..a128c49 100644
+--- a/modern/runtime/start-usb-media.sh
++++ b/modern/runtime/start-usb-media.sh
+@@ -8 +8 @@ umask 077
+-    exec /usr/sbin/remote-wifi.sh
++    exec /usr/sbin/remote-wifi.sh >/tmp/legacy-wifi.log 2>&1
+diff --git a/modern/runtime/usb-media-player.c b/modern/runtime/usb-media-player.c
+index ede96b7..a686c90 100644
+--- a/modern/runtime/usb-media-player.c
++++ b/modern/runtime/usb-media-player.c
+@@ -8 +8 @@
+-#include <linux/gpio.h>
++#include <sys/sysmacros.h>
+@@ -230,0 +231,4 @@ static bool inspect_volume(struct volume *volume)
++	/* 2.6.32 predates BLKGETDISKSEQ. Track the USB block kobject
++	 * alongside its dev_t to detect disconnect and re-enumeration. */
++	char link[96];
++	struct stat object;
+@@ -232 +236,4 @@ static bool inspect_volume(struct volume *volume)
+-	    !ioctl(fd, BLKGETDISKSEQ, &volume->sequence)) {
++	    snprintf(link, sizeof(link), "/sys/dev/block/%u:%u",
++	            major(info.st_rdev), minor(info.st_rdev)) > 0 &&
++	    !stat(link, &object) && S_ISDIR(object.st_mode)) {
++		volume->sequence = object.st_ino;
+@@ -291,0 +299,5 @@ static bool mount_tracks(struct volume *volume, struct tracks *tracks)
++/* SDK drivers/celestial/peripheral/cnc18xx_gpio.c */
++struct gpio_cmd { int gpio, value; };
++#define GPIO_READ_PIN _IOR('G', 1, unsigned long)
++#define GPIO_WRITE_PIN _IOW('G', 2, unsigned long)
++#define GPIO_SET_DIRECTION _IOW('G', 3, unsigned long)
+@@ -294,5 +306,5 @@ static int open_gpio(unsigned line, bool output)
+-	struct dirent *entry;
+-	DIR *directory = opendir("/dev");
+-	int fd = -1;
+-
+-	if (!directory)
++	char path[32];
++	snprintf(path, sizeof(path), "/dev/gpio%u", line);
++	int fd = open(path, O_RDWR | O_CLOEXEC | O_NOFOLLOW);
++	if (fd >= 0 && ioctl(fd, GPIO_SET_DIRECTION, output ? 1UL : 0UL)) {
++		close(fd);
+@@ -300,25 +311,0 @@ static int open_gpio(unsigned line, bool output)
+-	while (fd < 0 && (entry = readdir(directory))) {
+-		char path[PATH_MAX];
+-		struct gpiochip_info chip;
+-		struct gpio_v2_line_request request = {
+-			.offsets = { line },
+-			.consumer = "dsm232-media",
+-			.config.flags = output ? GPIO_V2_LINE_FLAG_OUTPUT :
+-				GPIO_V2_LINE_FLAG_INPUT | GPIO_V2_LINE_FLAG_ACTIVE_LOW,
+-			.num_lines = 1,
+-		};
+-		if (strncmp(entry->d_name, "gpiochip", 8))
+-			continue;
+-		snprintf(path, sizeof(path), "/dev/%s", entry->d_name);
+-		int device = open(path, O_RDONLY | O_CLOEXEC);
+-		if (device < 0)
+-			continue;
+-		if (!ioctl(device, GPIO_GET_CHIPINFO_IOCTL, &chip) &&
+-		    !strncmp(chip.label, "cnc1800l-gpio", sizeof(chip.label)) &&
+-		    chip.lines > line && !ioctl(device, GPIO_V2_GET_LINE_IOCTL, &request))
+-			fd = request.fd;
+-		if (fd >= 0 && fcntl(fd, F_SETFD, FD_CLOEXEC)) {
+-			close(fd);
+-			fd = -1;
+-		}
+-		close(device);
+@@ -326 +312,0 @@ static int open_gpio(unsigned line, bool output)
+-	closedir(directory);
+@@ -379 +365 @@ static enum gesture poll_button(struct button *button, uint64_t now)
+-	struct gpio_v2_line_values value = {.mask = 1};
++	struct gpio_cmd value = {.gpio = BUTTON_LINE};
+@@ -383 +369 @@ static enum gesture poll_button(struct button *button, uint64_t now)
+-	if (ioctl(button->fd, GPIO_V2_LINE_GET_VALUES_IOCTL, &value)) {
++	if (ioctl(button->fd, GPIO_READ_PIN, &value)) {
+@@ -391 +377 @@ static enum gesture poll_button(struct button *button, uint64_t now)
+-	return gesture(button, !!(value.bits & 1), now);
++	return gesture(button, !value.value, now);
+@@ -566,2 +552,2 @@ static void update_led(struct light *led, const char *mode, const struct volume
+-		struct gpio_v2_line_values value = {.mask = 1, .bits = on};
+-		if (!ioctl(led->fd, GPIO_V2_LINE_SET_VALUES_IOCTL, &value))
++		struct gpio_cmd value = {.gpio = 2, .value = on};
++		if (!ioctl(led->fd, GPIO_WRITE_PIN, &value))
+diff --git a/modern/runtime/usb-media-store.h b/modern/runtime/usb-media-store.h
+index 078886d..4647379 100644
+--- a/modern/runtime/usb-media-store.h
++++ b/modern/runtime/usb-media-store.h
+@@ -120 +120 @@ static bool persist_buttons(const struct volume *volume, const char *text)
+-			if (syncfs(dir))
++			if (fsync(dir))
+@@ -161,0 +162,30 @@ static bool mtd_attr(int dir, const char *name, const char *value)
++/* SDK 0.2 has no partition offset attribute. Require the complete
++ * packed NAND prefix as defined in mach-celestial/nand.c instead. */
++static bool sdk_prefix(int list, unsigned index)
++{
++	static const struct { const char *name, *size; } parts[] = {
++		{"miniloader\n","131072\n"}, {"u-boot1\n","524288\n"},
++		{"u-boot2\n","524288\n"}, {"nvram_factory\n","131072\n"},
++		{"marlin\n","262144\n"}, {"factory_hdr\n","131072\n"},
++		{"factory_bak_hdr\n","131072\n"}, {"kernel_hdr\n","262144\n"},
++		{"splash\n","2097152\n"}, {"factory\n","33554432\n"},
++		{"kernel\n","33554432\n"}
++	};
++	if (index != 14)
++		return false;
++	for (unsigned i = 0; i < sizeof(parts) / sizeof(parts[0]); ++i) {
++		char name[16];
++		snprintf(name, sizeof(name), "mtd%u", 3 + i);
++		int fd = openat(list, name, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
++		if (fd < 0)
++			return false;
++		bool ok = mtd_attr(fd, "type", "nand\n") &&
++		          mtd_attr(fd, "name", parts[i].name) &&
++		          mtd_attr(fd, "size", parts[i].size);
++		close(fd);
++		if (!ok)
++			return false;
++	}
++	return true;
++}
++
+@@ -181 +211 @@ static int filesystem_mtd(const char *path)
+-				mtd_attr(dir, "offset", "71303168\n") && mtd_attr(dir, "size", "59244544\n") &&
++				sdk_prefix(dirfd(list), index) && mtd_attr(dir, "size", "59244544\n") &&
+@@ -219 +249 @@ static bool nand_profile(char data[STORE_LIMIT], bool save)
+-	if (save && !wifi_record(data))
++	if (save && (access("/run/legacy-allow-save", F_OK) || !wifi_record(data)))
+@@ -256 +286 @@ static bool nand_profile(char data[STORE_LIMIT], bool save)
+-				if (syncfs(dir))
++				if (fsync(dir))
+diff --git a/modern/tests/media/usb-player.c b/modern/tests/media/usb-player.c
+index 088b2b6..38f58eb 100644
+--- a/modern/tests/media/usb-player.c
++++ b/modern/tests/media/usb-player.c
+@@ -120,4 +120,22 @@ static void assert_nand_guards(void)
+-	assert(!mkdirat(root, "mtd17", 0700));
+-	int part = openat(root, "mtd17", O_DIRECTORY | O_RDONLY);
+-	assert(part >= 0);
+-	attr_fixture(part, "name", "filesystem\n");
++	static const char *parts[] = {"miniloader", "u-boot1", "u-boot2", "nvram_factory",
++		"marlin", "factory_hdr", "factory_bak_hdr", "kernel_hdr", "splash",
++		"factory", "kernel", "filesystem"};
++	static const unsigned kib[] = {128,512,512,128,256,128,128,256,2048,32768,32768,57856};
++	char name[16], value[64];
++	for (int i = 0; i < 12; ++i) {
++		snprintf(name, sizeof(name), "mtd%d", i + 3);
++		assert(!mkdirat(root, name, 0700));
++		int fd = openat(root, name, O_DIRECTORY | O_RDONLY);
++		assert(fd >= 0);
++		snprintf(value, sizeof(value), "%s\n", parts[i]);
++		attr_fixture(fd, "name", value);
++		snprintf(value, sizeof(value), "%u\n", kib[i] * 1024);
++		attr_fixture(fd, "size", value);
++		attr_fixture(fd, "type", "nand\n");
++		attr_fixture(fd, "erasesize", "131072\n");
++		assert(!close(fd));
++	}
++	assert(filesystem_mtd(path) == 14);
++	assert(!symlinkat("mtd14", root, "mtd14ro"));
++	assert(filesystem_mtd(path) == 14);
++	assert(!symlinkat("mtd14", root, "mtd17"));
+@@ -125,7 +143,5 @@ static void assert_nand_guards(void)
+-	attr_fixture(part, "offset", "71303168\n");
+-	attr_fixture(part, "type", "nand\n");
+-	attr_fixture(part, "size", "59244544\n");
+-	attr_fixture(part, "erasesize", "131072\n");
+-	assert(!symlinkat("mtd17", root, "mtd17ro"));
+-	assert(filesystem_mtd(path) == 17);
+-	assert(!symlinkat("mtd17", root, "mtd14"));
++	assert(!unlinkat(root, "mtd17", 0));
++	assert(!unlinkat(root, "mtd14ro", 0));
++	int part = openat(root, "mtd13", O_DIRECTORY | O_RDONLY);
++	assert(part >= 0);
++	attr_fixture(part, "size", "131072\n");
+@@ -133,12 +149,2 @@ static void assert_nand_guards(void)
+-	assert(!unlinkat(root, "mtd14", 0));
+-	assert(!unlinkat(root, "mtd17ro", 0));
+-	const char *names[] = {"offset", "size", "erasesize", "name", "type"};
+-	const char *values[] = {"71303168\n", "59244544\n", "131072\n", "filesystem\n", "nand\n"};
+-	for (unsigned i = 0; i < 5; i++) {
+-		attr_fixture(part, names[i], "1\n");
+-		assert(filesystem_mtd(path) == -1);
+-		attr_fixture(part, names[i], values[i]);
+-		assert(filesystem_mtd(path) == 17);
+-	}
+-	for (unsigned i = 0; i < 5; i++)
+-		assert(!unlinkat(part, names[i], 0));
++	attr_fixture(part, "size", "33554432\n");
++	assert(filesystem_mtd(path) == 14);
+@@ -146 +152,11 @@ static void assert_nand_guards(void)
+-	assert(!unlinkat(root, "mtd17", AT_REMOVEDIR));
++	for (int i = 0; i < 12; ++i) {
++		snprintf(name, sizeof(name), "mtd%d", i + 3);
++		int fd = openat(root, name, O_DIRECTORY | O_RDONLY);
++		assert(fd >= 0);
++		for (unsigned n = 0; n < 4; ++n) {
++			const char *names[] = {"name", "size", "type", "erasesize"};
++			assert(!unlinkat(fd, names[n], 0));
++		}
++		assert(!close(fd));
++		assert(!unlinkat(root, name, AT_REMOVEDIR));
++	}

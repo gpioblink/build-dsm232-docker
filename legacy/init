@@ -1,0 +1,19 @@
+#!/rescue/busybox sh
+bb=/rescue/busybox
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+$bb mount -t devtmpfs devtmpfs /dev
+$bb mount -t proc proc /proc
+$bb mount -t sysfs sysfs /sys
+$bb mount -t tmpfs tmpfs /tmp
+$bb mkdir -p /dev/pts /dev/shm /var/run /run
+$bb mount -t devpts devpts /dev/pts
+echo /sbin/mdev > /proc/sys/kernel/hotplug
+$bb mdev -s
+$bb uname -a
+case " $($bb cat /proc/cmdline) " in
+    *" dsm232.test-ap=1 "*) touch /run/legacy-force-ap ;;
+esac
+case " $($bb cat /proc/cmdline) " in
+    *" dsm232.wifi-save=1 "*) touch /run/legacy-allow-save ;;
+esac
+exec /usr/sbin/start-diagnostics media </dev/console >/dev/console 2>&1
