@@ -27,6 +27,17 @@ REPLACEMENTS = (
     ('\tath6kl_bmi_write_hi32(ar, hi_dset_list_head, address);\n\n\treturn 0;',
      '\treturn ath6kl_bmi_write_hi32(ar, hi_dset_list_head, address);'),
 )
+DSM232_AP = (
+    ('\tparam |= fw_submode << HI_OPTION_FW_SUBMODE_SHIFT;',
+     '\t/* DSM-232 uses one AP/STA interface, never a concurrent P2P device. */\n'
+     '\tif (ar->vif_max == 1 && !ar->p2p &&\n'
+     '\t    device_property_read_bool(ar->dev, "dlink,preserve-otp-board-data")) {\n'
+     '\t\tparam &= ~GENMASK(HI_OPTION_FW_SUBMODE_SHIFT + HI_OPTION_FW_SUBMODE_BITS - 1,\n'
+     '\t\t\t\t  HI_OPTION_FW_SUBMODE_SHIFT);\n'
+     '\t\tfw_submode = HI_OPTION_FW_SUBMODE_NONE;\n'
+     '\t}\n'
+     '\tparam |= fw_submode << HI_OPTION_FW_SUBMODE_SHIFT;'),
+)
 DSM232_OTP_REPLACEMENTS = (
     ('#include <linux/of.h>\n',
      '#include <linux/of.h>\n#include <linux/property.h>\n'),
@@ -63,7 +74,7 @@ def patch_bytes(original, version):
     assert hashlib.sha256(original).hexdigest() == ORIGINAL_SHA256[version], 'Unreviewed ath6kl init.c'
     result = replace(original, REPLACEMENTS)
     if version == '7.3':
-        result = replace(result, DSM232_OTP_REPLACEMENTS)
+        result = replace(result, DSM232_OTP_REPLACEMENTS + DSM232_AP)
     record = {'kernel': version, 'path': RELATIVE,
               'original_sha256': ORIGINAL_SHA256[version],
               'patched_sha256': hashlib.sha256(result).hexdigest(),
@@ -83,6 +94,8 @@ def patch_bytes(original, version):
 def expected(current, version):
     if hashlib.sha256(current).hexdigest() == ORIGINAL_SHA256[version]:
         return patch_bytes(current, version)
+    if version == '7.3' and b'DSM-232 uses one AP/STA' in current:
+        current = replace(current, ((new, old) for old, new in DSM232_AP))
     # A prepared source tree may still carry the original error-propagation patch.
     if version == '7.3' and b'"dlink,preserve-otp-board-data"' in current:
         current = replace(current, ((new, old) for old, new in reversed(DSM232_OTP_REPLACEMENTS)))
