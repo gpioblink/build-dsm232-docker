@@ -1,0 +1,10 @@
+{
+  "profile": "usb-media",
+  "repository": "gpioblink/build-dsm232-docker",
+  "schema": 1,
+  "source_base": "c25b4b200beecbc2092c1cc4a8ac21e59cd2e0e6",
+  "source_bundle_sha256": "09c97964ffb7a8ff698e852515e36051e517259c69b0ac19f5fe90ae82fc012a",
+  "source_commit": "acbee9005f5f40d179f14d39b3429c90130cff9e",
+  "source_ref": "refs/heads/feature/hdmi-resolution",
+  "source_tree": "a11ec404f0cd5a8bf38e7a3acbb27c23a8800919"
+}
